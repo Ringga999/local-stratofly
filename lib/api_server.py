@@ -15,6 +15,7 @@ from lib import onboard, persona, chain_relay, role_registry, plugin_manager
 from lib import growth
 from lib import concordium_read
 from lib import ccd_adapter
+from lib import work_settings
 from config import REPORTS_DIR
 
 _ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
@@ -550,6 +551,12 @@ class Handler(BaseHTTPRequestHandler):
                 else: self._send_json({"error": "not found"}, 404)
             elif p.startswith("/work"):
                 self._send_html((Path(__file__).resolve().parent / "work.html").read_text(encoding="utf-8"))
+            elif p.startswith("/api/work/settings"):
+                import urllib.parse as _up
+                q = _up.parse_qs(_up.urlparse(p).query)
+                ag = (q.get("agent") or [""])[0]
+                self._send_json({"ok": True, "source": "server",
+                                 "settings": work_settings.load(ag) if ag else work_settings.load_all()})
             elif p == "/health":
                 self._send_json({"status": "ok"})
             else:
@@ -603,6 +610,16 @@ class Handler(BaseHTTPRequestHandler):
                 elif r == "confirm": self._send_json(ccd_adapter.confirm(b.get("owner", "")))
                 elif r == "pin": self._send_json(ccd_adapter.pin(b.get("token_id", ""), b.get("card_hash", ""), b.get("sender", "")))
                 else: self._send_json({"error": "not found"}, 404)
+            elif p == "/api/work/settings":
+                ag = (b.get("agent") or "").strip()
+                if not ag:
+                    self._send_json({"ok": False, "error": "missing agent"}, 400); return
+                s, errs = work_settings.validate(b.get("settings") or {})
+                if errs:
+                    self._send_json({"ok": False, "errors": errs}, 400); return
+                s["updated"] = int(time.time())
+                work_settings.save(ag, s)
+                self._send_json({"ok": True, "settings": s})
             elif p == "/api/plugins/toggle":
                 self._send_json(_plugin_toggle(b))
             else:
@@ -624,8 +641,8 @@ class QuietServer(ThreadingHTTPServer):
 def run(port=DEFAULT_PORT):
     srv = QuietServer(("127.0.0.1", port), Handler)
     print("Stratofly control room  ->  http://localhost:" + str(port) + "/")
-    print("  GET  /api/state /api/settings /api/env-status /api/free-apis /api/agent/<id> /api/activity /api/report/<id> /work /static/* /ccd /api/ccd/* /api/growth/dryrun /health")
-    print("  POST /api/ask /api/patrol /api/settings /api/agent/add /api/agent/remove /api/onboard /api/mock/start /api/mock/stop /api/memory/prepare-anchor /api/ccd/* /api/work/settings(W5)")
+    print("  GET  /api/state /api/settings /api/env-status /api/free-apis /api/agent/<id> /api/activity /api/report/<id> /work /static/* /ccd /api/ccd/* /api/growth/dryrun /api/work/settings /health")
+    print("  POST /api/ask /api/patrol /api/settings /api/agent/add /api/agent/remove /api/onboard /api/mock/start /api/mock/stop /api/memory/prepare-anchor /api/ccd/* /api/work/settings")
     print("  (daftar indicatif - sumber kebenaran rute = Handler.do_GET/do_POST)")
     print("  Ctrl+C to stop.")
     try:

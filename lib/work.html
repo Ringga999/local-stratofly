@@ -272,7 +272,7 @@ textarea{width:100%;min-height:70px;resize:vertical;font-family:var(--mono);font
       <div class="vhead"><h2>Settings role</h2><span class="sp"></span><span class="badge" id="setBadge">—</span><button id="setSave">simpan</button></div>
       <div class="list">
         <div class="grid2">
-          <div class="field"><label>Persona note (masuk system prompt saat W5)</label><textarea id="setNote" placeholder="kerjakan teliti; jangan follback di luar perintah"></textarea></div>
+          <div class="field"><label>Persona note (aktif: masuk system prompt /api/ask)</label><textarea id="setNote" placeholder="kerjakan teliti; jangan follback di luar perintah"></textarea></div>
           <div class="field"><label>Tone default</label><select id="setTone"><option>hangat</option><option>teknis</option><option>jenaka</option><option>formal</option></select>
             <label style="margin-top:8px">Cadence (jam)</label><input id="setCad" class="mono" value="6">
             <label style="margin-top:8px">Autonomous</label><select id="setAuto"><option>off</option><option>on</option></select></div>
@@ -562,16 +562,24 @@ function exportCsv(){
 }
 /* ============ settings ============ */
 function loadSettings(){
-  var s=lsGet("sf_set_"+S.agent,{});
-  $("setNote").value=s.note||""; $("setTone").value=s.tone||"hangat"; $("setCad").value=s.cadence||6; $("setAuto").value=s.autonomous||"off";
-  $("setBadge").textContent = s._srv? "server (W5)":"localStorage lokal";
-  $("setBadge").className = "badge "+(s._srv?"ok":"warn");
+  var apply=function(s,srv){
+    $("setNote").value=s.note||""; $("setTone").value=s.tone||"hangat"; $("setCad").value=s.cadence||6; $("setAuto").value=s.autonomous||"off";
+    if(s.quota!=null){ $("quota").value=s.quota; $("quota").dispatchEvent(new Event("input")); }
+    $("setBadge").textContent = srv? "server (W5)":"localStorage lokal";
+    $("setBadge").className = "badge "+(srv?"ok":"warn");
+  };
+  if(S.srv){ jget("/api/work/settings?agent="+encodeURIComponent(S.agent)).then(function(r){ apply((r&&r.settings)||{}, true); }).catch(function(){ apply(lsGet("sf_set_"+S.agent,{}), false); }); }
+  else apply(lsGet("sf_set_"+S.agent,{}), false);
 }
 function saveSettings(){
-  var noteSan=$("setNote").value.replace(/\s+/g," ").trim().slice(0,500); var s={note:noteSan,tone:$("setTone").value,cadence:$("setCad").value,autonomous:$("setAuto").value};
-  var done=function(srv){ s._srv=srv; lsSet("sf_set_"+S.agent,s); loadSettings(); log("settings.save","@"+S.agent,srv?"server W5":"localStorage fallback","approved"); toast(srv? "Settings tersimpan server.":"Endpoint W5 belum ada; tersimpan lokal (jujur)."); };
-  if(S.srv){ fetch("/api/work/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,settings:s})}).then(function(r){ done(r.ok); }).catch(function(){ done(false); }); }
-  else done(false);
+  var noteSan=$("setNote").value.replace(/\s+/g," ").trim().slice(0,500);
+  var s={note:noteSan,tone:$("setTone").value,cadence:parseInt($("setCad").value,10)||6,autonomous:$("setAuto").value,quota:Math.max(0,parseInt($("quota").value,10)||0)};
+  var fallback=function(){ s._srv=false; lsSet("sf_set_"+S.agent,s); loadSettings(); log("settings.save","@"+S.agent,"localStorage fallback","review"); toast("Endpoint W5 tidak terjangkau; tersimpan lokal (jujur).",null,true); };
+  if(!S.srv){ fallback(); return; }
+  fetch("/api/work/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,settings:s})})
+    .then(function(r){ if(!r.ok) return r.json().then(function(j){ throw new Error(((j.errors)||[]).join(", ")||"bad request"); }); return r.json(); })
+    .then(function(){ log("settings.save","@"+S.agent,"server W5","approved"); toast("Settings tersimpan server."); loadSettings(); })
+    .catch(function(e){ log("settings.save","@"+S.agent,"server reject: "+e.message,"rejected"); toast("Server menolak: "+e.message,null,true); });
 }
 /* ============ boot / wiring ============ */
 function boot(){

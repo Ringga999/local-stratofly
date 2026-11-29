@@ -12,7 +12,9 @@ def ask(prompt, agent_id="scout"):
     cfg = settings.load()
     a = (cfg.get("agents") or {}).get(agent_id) or {}
     brain = a.get("brain", "WORKHORSE")
-    sys_p = role_registry.system_prompt(agent_id, extra="")
+    from lib import work_settings
+    _note = work_settings.note_for(agent_id)
+    sys_p = role_registry.system_prompt(agent_id, extra=_note)
     ans = provider_hub.think(
         brain=brain,
         system=sys_p,
