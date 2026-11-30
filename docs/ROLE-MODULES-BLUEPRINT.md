@@ -9,11 +9,11 @@ Peta kontribusi Stratofly: 10 role x modul yang perlu dibangun. Satu sel = satu 
 1. Pilih satu sel `planned` di bawah; komentari issue/PR supaya tidak dobrol.
 2. Branch: `feature/<role>-<modul>` (contoh: `feature/crafter-code-diff`).
 3. Backend bersifat aditif: endpoint baru di `lib/api_server.py` atau modul baru di `lib/`; jangan memindahkan file engine.
-4. UI: render modul di seksi modal agen (`lib/app.html`), daftarkan label di `moduleLabels`.
+4. UI: render modul di shell role-workspace (`lib/work.html`) + file config per-role (`lib/static/roles/<role>.js`); daftarkan label di nav shell/`moduleLabels`.
 5. Gerbang wajib: `python main.py serve` + verifikasi mata sendiri + clean-clone test untuk perubahan engine.
 6. Commit: `feat(<role>): <modul> ...`; PR menyebut sel blueprint; update status sel di dokumen ini dalam PR yang sama.
 7. Jangan pernah commit `.env`, `settings.json`, `memory.sqlite3`.
-8. Rumah UI interim: `/work` (workbench) sampai amandemen aturan #4 pada PR arsitektur per-role; status sel di atas mencerminkan kenyataan itu.
+8. Rumah UI: shell `/work` + config per-role (Opsi 2); file role absen = fallback generic + badge jujur.
 
 ## Solver
 
@@ -108,6 +108,15 @@ Peta kontribusi Stratofly: 10 role x modul yang perlu dibangun. Satu sel = satu 
 | chart_gallery | Galeri chart (render teks/markdown) | baru: `/api/data/charts` | galeri | planned |
 | model_card | Kartu model: metrik + asumsi | baru: `/api/data/modelcard` | kartu | planned |
 | report_gen | Laporan analisis markdown | pakai ulang Analyst report_gen (viewer role-agnostic) | viewer di modal | done |
+
+## Leader
+
+| Modul | Definisi | Endpoint | State UI | Status |
+|---|---|---|---|---|
+| approval_gate | Gerbang approve/revise/reject submission bawahan | pakai ulang `/api/approvals` | daftar + 3 aksi | done |
+| rubric_card | Skor rubrik correctness/proof/scope/tone | client | slider 0-5 | done |
+| revision_queue | Loop revisi ke bawahan | client | daftar + track | done |
+| audit_log | Jejak keputusan leader | `/api/activity` | feed | done |
 
 ## Engine cells (cross-cutting)
 

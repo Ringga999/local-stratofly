@@ -224,6 +224,8 @@ The catalog is capability breadth; how many agents run at once is a separate, us
 
 
 
+101. **Leader** — Cap: rubric scoring, approval gate, revision routing · Task: grade subordinate submissions; recommend approve/revise/reject; human final.
+
 ## Custom composition (examples, NOT presets)
 
 
