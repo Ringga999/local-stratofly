@@ -665,6 +665,19 @@ function bind(){
     askEngine(p,function(ans){ $("genOut").innerHTML = ans? '<small style="white-space:pre-wrap">'+esc(ans)+'</small>' : '<small style="color:var(--review)">Engine/key unavailable; no fake draft. (local mode)</small>'; log("ask","@"+S.agent,p.slice(0,40),ans?"approved":"review"); });
   };
   $("roleuiList").onclick=function(e){
+    var g=e.target.closest("[data-fg]");
+    if(g){ var wrap=g.closest(".row"); var vals=[]; wrap.querySelectorAll("input").forEach(function(inp){vals.push(inp.value);});
+      var pv=wrap.querySelector("[data-fprev]"); if(pv) pv.textContent=(vals.join(" | ")||"(empty)")+" -> preview (simulate)";
+      log("generate",g.dataset.fg,vals.join("|"),"info"); return; }
+    var bd=e.target.closest('[data-ru="run"]');
+    if(bd){ if(S.killed){ toast("Kill-switch active: refused (fail-closed).",null,true); return; }
+      var m2=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===bd.dataset.t) m2=mm; });
+      var it2=(m2&&m2.seed||[])[+bd.dataset.i]; if(!it2) return;
+      it2.s="running"; renderRoleUI();
+      setTimeout(function(){ it2.s=Math.random()>0.2?"done":"fail"; log("run."+it2.s,it2.t,"simulated",it2.s==="done"?"approved":"rejected"); renderRoleUI(); },600); return; }
+    var ak=e.target.closest('[data-ru="ack"]');
+    if(ak){ var m3=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===ak.dataset.t) m3=mm; });
+      var it3=(m3&&m3.seed||[])[+ak.dataset.i]; if(!it3) return; it3.ack=!it3.ack; renderRoleUI(); return; }
     var b=e.target.closest("[data-ru]"); if(!b) return;
     if(S.killed){ toast("Kill-switch active: refused (fail-closed).",null,true); log("leader."+b.dataset.ru,"gate","kill-switch","rejected"); return; }
     var t=b.dataset.ru, i=+b.dataset.i, mod=null;
@@ -677,8 +690,15 @@ function bind(){
     toast(item.t+" -> "+item.s, function(){ item.s=old; renderRoleUI(); });
   };
   $("roleuiList").oninput=function(e){
-    var r=e.target.closest("[data-rub]"); if(!r) return;
-    var v=document.querySelector('[data-rubv="'+r.dataset.rub+'"]'); if(v) v.textContent=r.value;
+    var r=e.target.closest("[data-rub]");
+    if(r){ var v=document.querySelector('[data-rubv="'+r.dataset.rub+'"]'); if(v) v.textContent=r.value; return; }
+    var ch=e.target.closest("[data-chart]");
+    if(ch){ var m4=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===ch.dataset.t) m4=mm; });
+      if(m4){ (m4.config=m4.config||{}).win=+ch.value; renderRoleUI(); } return; }
+    var ed=e.target.closest("[data-ed]");
+    if(ed){ var p=document.querySelector('[data-edprev="'+ed.dataset.ed+'"]'); if(p) p.textContent=ed.value; return; }
+    var ck=e.target.closest("[data-ck]");
+    if(ck){ log("check",ck.dataset.ck,ck.checked?"done":"open","info"); renderRoleUI(); return; }
   };
   document.addEventListener("keydown",function(e){
     if(e.key==="/" && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){ e.preventDefault(); $("search").focus(); }
@@ -712,6 +732,16 @@ function renderRoleModule(m){
       return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.r||"")+'</small></div><span class="t">'+esc(r.ts||"")+'</span></div>';
     }).join("")+'</div>';
   }
+  if(t==="table"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><table><thead><tr>'+(c.cols||[]).map(function(cc){return '<th>'+esc(cc)+'</th>';}).join("")+'</tr></thead><tbody>'+seed.map(function(r){return '<tr>'+r.map(function(v){return '<td>'+esc(v)+'</td>';}).join("")+'</tr>';}).join("")+'</tbody></table></div>'; }
+  if(t==="checklist"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><input type="checkbox" data-ck="'+esc(t)+':'+i+'" '+(r.v?"checked":"")+'><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+(r.v?"ok":"warn")+'">'+(r.v?"done":"open")+'</span></div>';}).join("")+'</div>'; }
+  if(t==="cards"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><div class="grid2">'+seed.map(function(r){return '<div class="row"><div class="g"><b class="mono">'+esc(r.v)+'</b><small>'+esc(r.t)+'</small></div></div>';}).join("")+'</div></div>'; }
+  if(t==="editor"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><textarea data-ed="'+esc(t)+'">'+esc(c.text||"")+'</textarea><pre data-edprev="'+esc(t)+'">'+esc(c.text||"")+'</pre></div>'; }
+  if(t==="form"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><div class="grid2">'+(c.fields||[]).map(function(f){return '<div class="field"><label>'+esc(f)+'</label><input placeholder="'+esc(f)+'"></div>';}).join("")+'</div><button data-fg="'+esc(t)+'">generate preview</button><pre data-fprev>preview…</pre></div>'; }
+  if(t==="feed"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+(r.s==="pos"?"ok":r.s==="neg"?"bad":"info")+'">'+esc(r.s)+'</span><button data-ru="ack" data-t="'+esc(t)+'" data-i="'+i+'">'+(r.ack?"acked":"ack")+'</button></div>';}).join("")+'</div>'; }
+  if(t==="chart"){ var win=c.win||seed.length; var vis=seed.slice(0,win); var mx=Math.max.apply(null,vis.concat([1]));
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><pre>'+vis.map(function(v){return "#".repeat(Math.round(20*v/mx))+" "+v;}).join("\n")+'</pre><input type="range" min="1" max="'+seed.length+'" value="'+win+'" data-chart="'+esc(t)+'"></div>'; }
+  if(t==="board"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.who||"")+'</small></div><span class="chip '+esc(r.s)+'">'+esc(r.s)+'</span>'+(r.s==="idle"?'<button data-ru="run" data-t="'+esc(t)+'" data-i="'+i+'">run</button>':'')+'</div>';}).join("")+'</div>'; }
+  if(t==="timeline"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r){return '<div class="row"><span class="t">'+esc(r.ts||"")+'</span><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+esc(r.s||"info")+'">'+esc(r.s||"info")+'</span></div>';}).join("")+'</div>'; }
   return '<div class="row"><div class="g"><b>'+esc(t)+'</b><small>renderer pending</small></div></div>';
 }
 function renderRoleUI(){

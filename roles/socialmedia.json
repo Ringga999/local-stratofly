@@ -20,7 +20,9 @@
     "tone_selector",
     "draft_composer",
     "approval_queue",
-    "schedule_calendar"
+    "schedule_calendar",
+    "growth",
+    "mgmt"
   ],
   "preferred_kinds": [
     "text"

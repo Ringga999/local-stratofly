@@ -1,0 +1,31 @@
+{
+  "name": "Solver",
+  "division": "General",
+  "modules": [
+    "upload",
+    "delegation",
+    "simulation",
+    "draft_queue"
+  ],
+  "persona": "Decomposes messy goals into phases, delegates to the right agents, simulates before executing, delivers draft-first. Only role with supervision rights when created.",
+  "capabilities": [
+    "task_decomposition",
+    "cross_agent_coordination",
+    "what_if_simulation",
+    "draft_first_delivery"
+  ],
+  "tools": [
+    "/api/solve",
+    "/api/delegate",
+    "/api/ask"
+  ],
+  "privileges": {
+    "supervise": true,
+    "draft_first": true,
+    "auto_execute": false
+  },
+  "preferred_kinds": [
+    "plan"
+  ],
+  "description": "Orchestrator: phases, delegation, simulation, draft approval."
+}
