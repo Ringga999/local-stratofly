@@ -253,6 +253,10 @@ textarea{width:100%;min-height:70px;resize:vertical;font-family:var(--mono);font
         <div class="field"><label>Answer</label><div id="genOut" class="row" style="display:block"><small style="color:var(--muted)">no answer yet</small></div></div>
       </div>
     </section>
+      <section class="view" id="v-roleui">
+      <div class="vhead"><h2 id="roleuiTitle">Role modules</h2><span class="sp"></span><span class="badge warn">human final authority</span></div>
+      <div class="list" id="roleuiList"></div>
+    </section>
   </main>
 </div>
 
@@ -421,6 +425,7 @@ function renderStatus(){
 }
 var TABS=[["growth","Ledger"],["mgmt","Management"],["queue","Approve"],["audit","Audit"],["settings","Settings"],["generic","Prompt"]];
 function tabsForRole(){
+  if(ROLE_UI && ROLE_UI.modules){ return [["roleui",(ROLE_UI.role||S.role)+" gate"]].concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";})); }
   var m=modsFor(S.role);
   var g=m.some(function(x){return G_MODS.indexOf(x)>=0;});
   var mg=m.some(function(x){return M_MODS.indexOf(x)>=0;});
@@ -440,6 +445,7 @@ function renderNav(){
 function switchView(v){
   S.view=v;
   document.querySelectorAll(".view").forEach(function(el){ el.classList.toggle("on", el.id==="v-"+v); });
+  if(v==="roleui"){ renderRoleUI(); }
   renderNav();
 }
 function renderAll(){ decide(); renderTable(); renderInsp(); renderQueue(); renderAudit(); renderDrafts(); renderCal(); renderStatus(); }
@@ -571,6 +577,7 @@ function boot(){
   $("views").innerHTML = '<option value="">— saved —</option>'+S.views.map(function(v,i){return '<option value="'+i+'">'+esc(v.name)+'</option>';}).join("");
   S.cal = lsGet("sf_cal_"+S.agent,{});
   loadSettings(); renderNav(); renderAll();
+  loadRoleUI(S.role).then(function(){ renderNav(); if(S.view==="roleui") renderRoleUI(); });
   var tabs=tabsForRole();
   switchView(tabs.some(function(t){return t[0]===S.view;})? S.view : tabs[0][0]);
 }
@@ -657,11 +664,61 @@ function bind(){
     $("genOut").innerHTML='<small style="color:var(--muted)">sending…</small>';
     askEngine(p,function(ans){ $("genOut").innerHTML = ans? '<small style="white-space:pre-wrap">'+esc(ans)+'</small>' : '<small style="color:var(--review)">Engine/key unavailable; no fake draft. (local mode)</small>'; log("ask","@"+S.agent,p.slice(0,40),ans?"approved":"review"); });
   };
+  $("roleuiList").onclick=function(e){
+    var b=e.target.closest("[data-ru]"); if(!b) return;
+    if(S.killed){ toast("Kill-switch active: refused (fail-closed).",null,true); log("leader."+b.dataset.ru,"gate","kill-switch","rejected"); return; }
+    var t=b.dataset.ru, i=+b.dataset.i, mod=null;
+    (ROLE_UI.modules||[]).forEach(function(m){ if(m.type===t) mod=m; });
+    if(!mod) return; var item=(mod.seed||[])[i]; if(!item) return;
+    var old=item.s; var act=b.dataset.ru;
+    item.s = act==="ok" ? (t==="revision_queue"?"done":"approved") : act==="rev" ? (t==="revision_queue"?"sent_back":"revision") : "rejected";
+    log("leader."+act, item.t, "rubric gate; human final", item.s);
+    renderRoleUI(); renderAudit();
+    toast(item.t+" -> "+item.s, function(){ item.s=old; renderRoleUI(); });
+  };
+  $("roleuiList").oninput=function(e){
+    var r=e.target.closest("[data-rub]"); if(!r) return;
+    var v=document.querySelector('[data-rubv="'+r.dataset.rub+'"]'); if(v) v.textContent=r.value;
+  };
   document.addEventListener("keydown",function(e){
     if(e.key==="/" && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){ e.preventDefault(); $("search").focus(); }
     if(e.key==="Escape"){ $("insp").classList.remove("open"); }
   });
   setInterval(function(){ $("stClock").textContent=new Date().toLocaleTimeString("en-GB",{hour12:false}); },1000);
+}
+var ROLE_UI=null;
+function loadRoleUI(role){
+  return import("/static/roles/"+String(role).toLowerCase()+".js")
+    .then(function(m){ ROLE_UI=m.default||m; })
+    .catch(function(){ ROLE_UI=null; });
+}
+function renderRoleModule(m){
+  var t=m.type, c=m.config||{}, seed=m.seed||[];
+  if(t==="approval_queue"||t==="revision_queue"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){
+      return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.who||"")+'</small></div><span class="chip '+esc(r.s)+'">'+esc(r.s)+'</span>'
+        +'<button data-ru="ok" data-t="'+esc(t)+'" data-i="'+i+'">approve</button>'
+        +'<button data-ru="rev" data-t="'+esc(t)+'" data-i="'+i+'">revise</button>'
+        +'<button data-ru="no" data-t="'+esc(t)+'" data-i="'+i+'">reject</button></div>';
+    }).join("")+'</div>';
+  }
+  if(t==="rubric_card"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||"Rubric")+'</b>'+(c.criteria||[]).map(function(cr){
+      return '<div class="row"><div class="g"><b>'+esc(cr)+'</b></div><input type="range" min="0" max="5" value="3" data-rub="'+esc(cr)+'"><span class="mono" data-rubv="'+esc(cr)+'">3</span></div>';
+    }).join("")+'</div>';
+  }
+  if(t==="audit_log"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||"Audit")+'</b>'+seed.map(function(r){
+      return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.r||"")+'</small></div><span class="t">'+esc(r.ts||"")+'</span></div>';
+    }).join("")+'</div>';
+  }
+  return '<div class="row"><div class="g"><b>'+esc(t)+'</b><small>renderer pending</small></div></div>';
+}
+function renderRoleUI(){
+  var el=$("roleuiList");
+  if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback).</p></div>'; return; }
+  $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
+  el.innerHTML=(ROLE_UI.modules||[]).map(renderRoleModule).join("");
 }
 bind(); probeServer();
 </script>
