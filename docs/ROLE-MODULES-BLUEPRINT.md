@@ -13,6 +13,7 @@ Peta kontribusi Stratofly: 10 role x modul yang perlu dibangun. Satu sel = satu 
 5. Gerbang wajib: `python main.py serve` + verifikasi mata sendiri + clean-clone test untuk perubahan engine.
 6. Commit: `feat(<role>): <modul> ...`; PR menyebut sel blueprint; update status sel di dokumen ini dalam PR yang sama.
 7. Jangan pernah commit `.env`, `settings.json`, `memory.sqlite3`.
+8. Rumah UI interim: `/work` (workbench) sampai amandemen aturan #4 pada PR arsitektur per-role; status sel di atas mencerminkan kenyataan itu.
 
 ## Solver
 
@@ -92,11 +93,11 @@ Peta kontribusi Stratofly: 10 role x modul yang perlu dibangun. Satu sel = satu 
 
 | Modul | Definisi | Endpoint | State UI | Status |
 |---|---|---|---|---|
-| platform_selector | Pilih platform (X/IG/TikTok/LinkedIn) | pakai ulang komponen Communicator | dropdown | planned |
-| tone_selector | Nada per platform | pakai ulang komponen Communicator | dropdown | planned |
-| draft_composer | Penyusun draf posting | pakai ulang komponen Communicator | editor | planned |
-| approval_queue | Antrean approval draft-first | pakai ulang komponen Communicator | daftar + approve | planned |
-| schedule_calendar | Kalender jadwal posting | baru: `/api/social/schedule` | kalender sederhana | planned |
+| platform_selector | Pilih platform (X/IG/TikTok/LinkedIn) | pakai ulang komponen Communicator | dropdown | partial |
+| tone_selector | Nada per platform | pakai ulang komponen Communicator | dropdown | done |
+| draft_composer | Penyusun draf posting | pakai ulang komponen Communicator | editor | done |
+| approval_queue | Antrean approval draft-first | pakai ulang komponen Communicator | daftar + approve | done |
+| schedule_calendar | Kalender jadwal posting | workbench calendar (client) | kalender sederhana | done |
 
 ## DataScientist
 
