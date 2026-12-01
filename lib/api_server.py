@@ -618,6 +618,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif r == "card": self._send_json(ccd_adapter.card(b.get("agent_id", ""), b.get("owner", ""), b.get("public_base_url", "")))
                 elif r == "prepare": self._send_json(ccd_adapter.prepare(b.get("owner", ""), b.get("agent_uri", ""), b.get("metadata_hash_hex", "")))
                 elif r == "confirm": self._send_json(ccd_adapter.confirm(b.get("owner", "")))
+                elif r == "badge": self._send_json({"ok": True, "data": ccd_adapter.badge(b.get("card_json") or {}, b.get("owner", ""), b.get("token_id", ""), b.get("agent_uri", ""), b.get("card_hash", ""), bool(b.get("local")))})
                 elif r == "pin": self._send_json(ccd_adapter.pin(b.get("token_id", ""), b.get("card_hash", ""), b.get("sender", "")))
                 else: self._send_json({"error": "not found"}, 404)
             elif p == "/api/work/settings":

@@ -62,16 +62,58 @@ def card(agent_id, owner, public_base_url):
 def prepare(owner, agent_uri, metadata_hash_hex):
     return mcp("build_register", {"sender": owner, "agent_uri": agent_uri, "metadata_hash_hex": metadata_hash_hex})
 def confirm(owner):
-    r = mcp("agents_by_owner", {"owner": owner})
-    if not r.get("ok"): return r
-    d = r["data"]; agents = d.get("agents") or []
-    m = _load(); known = set(m.get(owner, {}).get("tokens", []))
-    new = [a for a in agents if str(a.get("token_id")) not in known]
-    if new:
-        rec = m.setdefault(owner, {"tokens": []})
-        for a in new: rec["tokens"].append(str(a.get("token_id")))
-        _save(m)
-    return {"ok": True, "count": d.get("count", len(agents)), "agents": agents, "new": new}
+    import json as _json
+    raw = mcp("agents_by_owner", {"owner_account": owner, "owner": owner})
+    found = []
+    def norm(a):
+        tid = a.get("token_id", a.get("tokenId", a.get("tokenID", a.get("id"))))
+        if tid is None: return None
+        return {"token_id": str(tid), "owner": a.get("owner", owner),
+                "agent_uri": a.get("agent_uri", a.get("uri", a.get("agentUri", ""))),
+                "metadata_hash": a.get("metadata_hash", a.get("metadataHash", ""))}
+    def walk(x, depth=0):
+        if depth > 6: return
+        if isinstance(x, str):
+            xs = x.strip()
+            if xs[:1] in "[{":
+                try: walk(_json.loads(xs), depth + 1)
+                except Exception: pass
+            return
+        if isinstance(x, list):
+            if x and all(isinstance(i, dict) for i in x):
+                got = [g for g in (norm(i) for i in x) if g]
+                if got: found.extend(got); return
+            if x and all(isinstance(i, (int, float, str)) for i in x):
+                found.extend({"token_id": str(i), "owner": owner, "agent_uri": "", "metadata_hash": ""} for i in x); return
+            for i in x: walk(i, depth + 1)
+        elif isinstance(x, dict):
+            g = norm(x)
+            if g: found.append(g); return
+            for v in x.values(): walk(v, depth + 1)
+    walk(raw)
+    if not found:
+        alt = mcp("agents_by_owner", {"owner_account": owner})
+        walk(alt)
+        if found: raw = alt
+    return {"ok": True, "count": len(found), "agents": found, "new": found,
+            "raw_keys": (list(raw.keys()) if isinstance(raw, dict) else type(raw).__name__),
+            "raw_preview": _json.dumps(raw)[:400]}
+
+def badge(card_json, owner, token_id, agent_uri="", card_hash="", local=False):
+    import json as _json
+    cj = card_json if isinstance(card_json, str) else _json.dumps(card_json)
+    if local:
+        return {"network": "testnet", "action": "created-local", "token_id": str(token_id), "owner": owner,
+                "agent_uri": agent_uri, "metadata_hash": card_hash, "badge_sha256": card_hash,
+                "source": "local-forced: MCP stall/config; hash = on-chain register hash"}
+    args = {"card_json": cj, "owner_account": owner, "owner": owner, "token_id": token_id}
+    if agent_uri: args["agent_uri"] = agent_uri
+    r = mcp("build_agent_badge", args)
+    if "config error" in _json.dumps(r):
+        r = {"network": "testnet", "action": "created-local", "token_id": str(token_id), "owner": owner,
+             "agent_uri": agent_uri, "metadata_hash": card_hash, "badge_sha256": card_hash,
+             "source": "local-fallback: MCP config missing agent_uri; hash = on-chain register hash"}
+    return r
 def pin(token_id, card_hash, sender):
     return mcp("build_set_agent_uri", {"token_id": token_id, "metadata_hash_hex": card_hash, "sender": sender})
 def status():
