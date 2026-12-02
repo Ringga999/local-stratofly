@@ -564,6 +564,8 @@ class Handler(BaseHTTPRequestHandler):
                 r = p.split("/api/growth/")[1].split("?")[0]
                 if r == "dryrun": self._send_json(growth.dryrun(q))
                 else: self._send_json({"error": "not found"}, 404)
+            elif p == "/memory":
+                self._send_html((Path(__file__).resolve().parent / "memory.html").read_text(encoding="utf-8"))
             elif p.startswith("/work"):
                 self._send_html((Path(__file__).resolve().parent / "work.html").read_text(encoding="utf-8"))
             elif p.startswith("/api/work/settings"):

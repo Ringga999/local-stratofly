@@ -146,20 +146,8 @@ label{font-size:10px;color:var(--mut);display:block;margin-top:6px}
 
  <div class="card"><h2>Memory &middot; On-Chain Anchoring</h2>
    <div class="statusline" id="memStatus">checking&#8230;</div>
-   <div class="row" style="margin-top:6px">
-     <button class="btn" id="memToggle" data-act="mem-toggle">mode: -</button>
-     <button class="btn" data-act="mem-refresh">refresh</button>
-     <button class="btn btn-primary" data-act="test-user-anchor" style="margin-left:5px">Test User Anchor</button>
-     <button class="btn" id="memSigner" data-act="mem-signer">signer: -</button>
-   </div>
-   <div class="row" style="margin-top:6px">
-     <select id="ckAgent" style="width:auto;min-width:140px"></select>
-     <button class="btn btn-primary" data-act="mem-checkpoint">Anchor / update history</button>
-     <button class="btn" data-act="mem-verify">Verify history</button>
-   </div>
-   <div id="ckStatus" class="mut" style="font-size:10px;margin-top:5px">choose an agent; anchoring is your choice, per agent</div>
-   <div id="userTxLine" class="mono" style="margin-top:6px"></div>
-   <div class="mut" style="font-size:10px;margin-top:5px">Hybrid = local SQLite + hash anchored to Sepolia. Local always works; chain is the bonus proof.</div></div>
+   <div class="row" style="margin-top:6px"><button class="btn btn-primary" onclick="location.href='/memory'">Open Memory page</button></div>
+   <div class="mut" style="font-size:10px;margin-top:5px">Mode, signer, checkpoints and Etherscan proof live on the dedicated Memory page. Two chains, two stories: Sepolia = memory; Concordium = identity.</div></div>
  <div class="card full"><h2>Activity Feed</h2><div id="activityBox" class="mut">loading&#8230;</div></div>
 </div>
 <div class="modal-overlay" id="agentModal"><div class="modal">

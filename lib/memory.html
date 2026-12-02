@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Stratofly - Memory</title>
+<style>
+:root{--bg:#0B0D10;--card:#12151A;--card2:#171B21;--ink:#E6E9ED;--mut:#9AA4B2;--line:#232A33;--accent:#39C6C0;--accent-ink:#052422;--green:#3FB950;--red:#F85149;--amber:#D29922;--mono:ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font:13px/1.55 system-ui,'Segoe UI',Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:10px 20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;position:sticky;top:0;background:rgba(11,13,16,.9);z-index:5}
+header h1{font-size:15px;margin:0}.wrap{padding:18px;max-width:1100px;margin:0 auto;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);margin:0 0 10px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.btn{cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:6px;padding:4px 10px;font-size:11px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.mut{color:var(--mut)}.mono{font-family:var(--mono);font-size:11px}
+select,input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit;font-size:12px}
+a{color:var(--accent)}table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:5px 8px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid var(--line)}
+.badge{font-size:9px;padding:1px 6px;border-radius:20px;border:1px solid var(--line);color:var(--mut)}
+.badge.ok{color:var(--green);border-color:var(--green)}.badge.bad{color:var(--red);border-color:var(--red)}.badge.warn{color:var(--amber);border-color:var(--amber)}
+.toast{position:fixed;right:16px;bottom:16px;max-width:340px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:11px;opacity:0;transition:.25s;z-index:9}
+.toast.show{opacity:1}.toast.err{border-left-color:var(--red)}.toast.ok{border-left-color:var(--green)}
+</style></head><body>
+<header><button class="btn" onclick="location.href='/'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
+<div class="wrap">
+ <div class="card"><h2>Mode &amp; signer</h2><div class="mut" id="memStatus">checking...</div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="memToggle">mode: -</button><button class="btn" id="memRefresh">refresh</button><button class="btn" id="memSigner">signer: -</button><button class="btn" id="contractLink">View contract on Etherscan</button></div>
+  <div class="mut" style="font-size:10px;margin-top:6px">Local always works. Hybrid adds Sepolia proof. Switching to hybrid never prompts your wallet by itself; anchoring is always your explicit choice.</div></div>
+ <div class="card"><h2>Checkpoint history (your choice, per agent)</h2>
+  <div class="row"><select id="ckAgent"></select><button class="btn btn-primary" id="ckRun">Anchor / update history</button><button class="btn" id="ckVerify">Verify history</button><button class="btn" id="ckOpen">Open last tx on Etherscan</button></div>
+  <div class="mut" id="ckStatus" style="margin-top:8px">pick an agent</div><div class="mono" id="ckLinks" style="margin-top:6px"></div></div>
+ <div class="card"><h2>History overview</h2><table><thead><tr><th>agent</th><th>events</th><th>checkpoint root</th><th>state</th><th>proof</th></tr></thead><tbody id="histBody"></tbody></table></div>
+ <div class="card"><h2>Concordium identity (separate chain, separate story)</h2>
+  <div class="mut">Agent badges / agent-card / registry live on Concordium, not here. This page only handles Sepolia memory proof.</div>
+  <div class="row" style="margin-top:8px"><button class="btn btn-primary" onclick="location.href='/ccd'">Open Concordium page</button></div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+" "+r.status);return r.json();});}
+function jpost(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
+function toast(m,k){var t=$("toast");t.textContent=m;t.className="toast show "+(k||"");setTimeout(function(){t.className="toast";},3200);}
+var MEM={},LASTTX="",AGENTS=[];
+var EX="https://sepolia.etherscan.io/";
+function txlink(tx){return '<a href="'+EX+'tx/'+esc(tx)+'" target="_blank" rel="noopener">'+esc(String(tx).slice(0,14))+'...</a>';}
+function loadMem(){return jget("/api/memory/status").then(function(m){MEM=m;
+  $("hMode").textContent="mode: "+m.mode;
+  $("memStatus").innerHTML="mode: <b>"+esc(m.mode)+"</b> &middot; signer: "+esc(m.signer||"admin")+" &middot; "+esc(m.reason||"")+(m.configured?' <span class="badge ok">ON-CHAIN READY</span>':'');
+  $("memToggle").textContent="mode: "+m.mode+" (click to switch)";
+  $("memSigner").textContent="signer: "+(m.signer||"admin")+" (click)";
+  LASTTX=m.last_user_tx||m.last_tx||LASTTX;
+  $("ckLinks").innerHTML=(m.last_user_tx?("last user anchor: "+txlink(m.last_user_tx)):"")+(m.contract?' &middot; <a href="'+EX+'address/'+esc(m.contract)+'" target="_blank" rel="noopener">contract</a>':"");
+}).catch(function(e){$("memStatus").textContent="status unavailable: "+e.message;});}
+function loadAgents(){return jget("/api/state").then(function(s){AGENTS=(s.agents||[]).map(function(a){return a.id;});
+  var cur=$("ckAgent").value; $("ckAgent").innerHTML=AGENTS.map(function(a){return '<option>'+esc(a)+'</option>';}).join("");
+  if(cur&&AGENTS.indexOf(cur)>=0)$("ckAgent").value=cur; renderHist();});}
+function renderHist(){Promise.all(AGENTS.map(function(a){return jget("/api/memory/checkpoint-status?agent="+encodeURIComponent(a)).catch(function(){return null;});})).then(function(rs){
+  $("histBody").innerHTML=rs.map(function(st,i){if(!st)return "";
+    var cp=st.checkpoint||{}; var stale=st.stale;
+    return '<tr><td><b>'+esc(AGENTS[i])+'</b></td><td class="mono">'+st.current.count+'</td><td class="mono">'+esc(String(cp.root||st.current.root).slice(0,12))+'...</td><td>'+(cp.tx?(stale?'<span class="badge warn">stale</span>':'<span class="badge ok">anchored</span>'):'<span class="badge">local only</span>')+'</td><td class="mono">'+(cp.tx?txlink(cp.tx):"—")+'</td></tr>';}).join("");
+});}
+function sha256hex(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return "0x"+Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0");}).join("");});}
+$("memToggle").onclick=function(){var nx=MEM.mode==="hybrid"?"local":"hybrid";jpost("/api/memory/mode",{mode:nx}).then(function(){toast("mode -> "+nx,"ok");loadMem();});};
+$("memRefresh").onclick=function(){loadMem();renderHist();};
+$("memSigner").onclick=function(){var nx=(MEM.signer||"admin")==="user"?"admin":"user";jpost("/api/memory/signer",{signer:nx}).then(function(){toast("signer -> "+nx,"ok");loadMem();});};
+$("contractLink").onclick=function(){if(!MEM.contract){toast("contract address not set in .env","err");return;}window.open(EX+"address/"+MEM.contract,"_blank","noopener");};
+$("ckOpen").onclick=function(){if(!LASTTX){toast("no tx yet","err");return;}window.open(EX+"tx/"+LASTTX,"_blank","noopener");};
+$("ckRun").onclick=function(){var a=$("ckAgent").value;if(!a){toast("pick an agent","err");return;}
+  if(MEM.mode!=="hybrid"||!MEM.configured){toast("memory mode local: switch to hybrid to anchor history","err");return;}
+  $("ckStatus").textContent="preparing checkpoint...";
+  var body={agent:a}; if((MEM.signer||"admin")==="user"){ if(!window.ethereum){toast("no injected wallet","err");return;} body.user_address=window.userAddress||"";
+    if(!body.user_address){ window.ethereum.request({method:"eth_requestAccounts"}).then(function(acc){body.user_address=acc[0];doCk(body);}); return; } }
+  doCk(body);};
+function doCk(body){jpost("/api/memory/checkpoint",body).then(function(r){
+  if(!r.ok){$("ckStatus").textContent="Error: "+r.error;toast(r.error,"err");return;}
+  if(r.payload){$("ckStatus").textContent="Requesting your signature (one tx for this agent's history)...";
+    window.ethereum.request({method:"eth_sendTransaction",params:[r.payload]}).then(function(tx){LASTTX=tx;
+      return jpost("/api/memory/checkpoint-confirm",{agent:body.agent,tx:tx}).then(function(r2){
+        $("ckStatus").textContent="history anchored: "+r2.count+" events, root "+String(r2.root).slice(0,10)+"...";
+        $("ckLinks").innerHTML="checkpoint tx: "+txlink(tx); toast("history anchored by your wallet","ok"); loadMem(); renderHist();});
+    }).catch(function(e){$("ckStatus").textContent="Tx rejected: "+e.message;});
+  } else {LASTTX=r.tx; $("ckStatus").textContent="history anchored (admin): "+r.count+" events"; $("ckLinks").innerHTML="checkpoint tx: "+txlink(r.tx); toast("history anchored","ok"); loadMem(); renderHist();}
+}).catch(function(e){$("ckStatus").textContent="Network error: "+e.message;});}
+$("ckVerify").onclick=function(){var a=$("ckAgent").value;if(!a){toast("pick an agent","err");return;}
+  $("ckStatus").textContent="verifying...";
+  Promise.all([jget("/api/memory/checkpoint-status?agent="+encodeURIComponent(a)),jget("/api/memory/anchor?agent="+encodeURIComponent(a))]).then(function(rs){
+    var st=rs[0],ch=rs[1]; if(!ch.ok){$("ckStatus").textContent="chain read failed: "+ch.error;return;}
+    var root=(st.checkpoint||{}).root||st.current.root;
+    sha256hex(root).then(function(h){var match=h===String(ch.memory_hash).toLowerCase();
+      $("ckStatus").innerHTML=(match?'<span class="badge ok">MATCH=true</span>':'<span class="badge bad">MATCH=false</span>')+" events "+st.current.count+" &middot; chain "+txlink(ch.memory_hash?"":"");
+      $("ckStatus").innerHTML=(match?'<span class="badge ok">MATCH=true</span>':'<span class="badge bad">MATCH=false</span>')+" &middot; events "+st.current.count+" &middot; root "+esc(String(root).slice(0,10))+"...";
+      $("ckLinks").innerHTML='proof: <a href="'+EX+'tx/'+esc(ch.tx||"")+'" target="_blank" rel="noopener">anchor tx</a> &middot; <a href="'+EX+'address/'+esc(MEM.contract||"")+'" target="_blank" rel="noopener">contract</a>';
+      toast(match?"history verified on-chain":"history MISMATCH",match?"ok":"err"); renderHist();});
+  }).catch(function(e){$("ckStatus").textContent="verify error: "+e.message;});};
+loadMem().then(loadAgents);
+setInterval(function(){loadMem();},15000);
+</script></body></html>

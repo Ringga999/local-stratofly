@@ -84,6 +84,7 @@ def get_status():
         "configured": ok,
         "reason": why,
         "rpc": (_env().get("SEPOLIA_RPC_URL") or "https://rpc.sepolia.org"),
+        "contract": (_env().get("STRATOFLY_CONTRACT_ADDRESS") or "").strip(),
         "wallet": _mask(_wallet_address()),
         "last_tx": _STATE["last_tx"],
         "last_error": _STATE["last_error"],
