@@ -152,6 +152,12 @@ label{font-size:10px;color:var(--mut);display:block;margin-top:6px}
      <button class="btn btn-primary" data-act="test-user-anchor" style="margin-left:5px">Test User Anchor</button>
      <button class="btn" id="memSigner" data-act="mem-signer">signer: -</button>
    </div>
+   <div class="row" style="margin-top:6px">
+     <select id="ckAgent" style="width:auto;min-width:140px"></select>
+     <button class="btn btn-primary" data-act="mem-checkpoint">Anchor / update history</button>
+     <button class="btn" data-act="mem-verify">Verify history</button>
+   </div>
+   <div id="ckStatus" class="mut" style="font-size:10px;margin-top:5px">choose an agent; anchoring is your choice, per agent</div>
    <div id="userTxLine" class="mono" style="margin-top:6px"></div>
    <div class="mut" style="font-size:10px;margin-top:5px">Hybrid = local SQLite + hash anchored to Sepolia. Local always works; chain is the bonus proof.</div></div>
  <div class="card full"><h2>Activity Feed</h2><div id="activityBox" class="mut">loading&#8230;</div></div>
@@ -215,7 +221,7 @@ async function jget(u){var r=await fetch(u);if(!r.ok)throw new Error(u+" -> "+r.
 async function jpost(u,body){var r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});return r.json();}
 function toast(msg,kind){var t=$("toast");t.textContent=msg;t.className="toast show "+(kind||"");setTimeout(function(){t.className="toast";},3000);}
 var CFG={roles:[],brains:{},agents:{},limits:{},repos:[]};var STATE={agents:[]};var __DELEG=[];var __SOLVER_ID="scout";
-async function loadSettings(){var s=await jget("/api/settings");try{var rr=await jget("/api/roles");CFG.roles=(rr.roles&&rr.roles.length)?rr.roles:Object.keys(s.roles||{});}catch(e){CFG.roles=Object.keys(s.roles||{});}CFG.brains=s.brains||{};CFG.agents=s.agents||{};CFG.limits=s.limits||{};CFG.repos=s.repos||[];fillSelect($("aRole"),CFG.roles);fillSelect($("aBrain"),Object.keys(CFG.brains));fillSelect($("askAgent"),Object.keys(CFG.agents));var pa=$("plugAgent")?$("plugAgent").value:"";fillSelect($("plugAgent"),Object.keys(CFG.agents));if(pa&&CFG.agents[pa])$("plugAgent").value=pa;renderBrains();renderLimits();renderRepos();}
+async function loadSettings(){var s=await jget("/api/settings");try{var rr=await jget("/api/roles");CFG.roles=(rr.roles&&rr.roles.length)?rr.roles:Object.keys(s.roles||{});}catch(e){CFG.roles=Object.keys(s.roles||{});}CFG.brains=s.brains||{};CFG.agents=s.agents||{};CFG.limits=s.limits||{};CFG.repos=s.repos||[];fillSelect($("aRole"),CFG.roles);fillSelect($("aBrain"),Object.keys(CFG.brains));fillSelect($("askAgent"),Object.keys(CFG.agents));var pa=$("plugAgent")?$("plugAgent").value:"";fillSelect($("plugAgent"),Object.keys(CFG.agents));if(pa&&CFG.agents[pa])$("plugAgent").value=pa;var ck=$("ckAgent");if(ck){var cv=ck.value;fillSelect(ck,Object.keys(CFG.agents));if(cv&&CFG.agents[cv])ck.value=cv;}renderBrains();renderLimits();renderRepos();}
 var REPS={};
 async function loadRepList(){var box=$("repList");if(!box)return;box.textContent="loading...";try{var r=await jget("/api/reports");REPS=r.reports||[];box.innerHTML=REPS.length?REPS.map(function(p){var d=new Date(p.mtime*1000).toLocaleString();return '<div class="row" style="margin:3px 0"><button class="btn" data-act="rep-open" data-id="'+p.id+'">'+p.id+'</button><span class="mut">'+d+' &middot; '+p.bytes+' B'+(p.empty?' &middot; <span class="no">empty</span>':'')+'</span></div>';}).join(""):'<span class="mut">No reports generated yet.</span>';}catch(e){box.textContent="reports unavailable";}}
 async function openRep(rid){var v=$("repView");if(!v)return;v.className="answer mut";v.textContent="loading...";try{var r=await jget("/api/report/"+rid);if(r.markdown===undefined){v.textContent=r.error||"error";}else if(String(r.markdown).trim()===""){v.className="answer";v.textContent="(report file exists but is empty)";}else{v.className="answer";v.textContent=r.markdown;}}catch(e){v.textContent="error: "+e.message;}}
@@ -284,6 +290,39 @@ async function act(a,id,btn){try{
  if(a==="run-delegate"){var idx=btn.getAttribute("data-idx");var d=__DELEG[parseInt(idx,10)];if(!d)return;var o=$("do-"+idx);o.textContent="running via "+d.agent+"...";jpost("/api/delegate",{to_agent:d.agent,task:d.task,from_solver:__SOLVER_ID}).then(function(r){o.textContent=r.answer||(r.error||"(empty)");loadActivity();}).catch(function(e){o.textContent="error: "+e.message;});return;}
  if(a==="rep-load-list"){await loadRepList();return;}
  if(a==="rep-open"){await openRep(id);return;}
+ if(a==="mem-checkpoint"){
+                var aidc=$("ckAgent")?$("ckAgent").value:""; if(!aidc){toast("pick an agent","err");return;}
+                if(MEM.mode!=="hybrid"||!MEM.configured){toast("memory mode local: switch to hybrid to anchor history","err");return;}
+                var cs=$("ckStatus"); cs.textContent="preparing checkpoint...";
+                var body={agent:aidc}; if((MEM.signer||"admin")==="user"){ if(!window.userAddress){toast("Connect wallet first","err");return;} body.user_address=window.userAddress; }
+                jpost("/api/memory/checkpoint",body).then(function(r){
+                    if(!r.ok){cs.textContent="Error: "+r.error;toast(r.error,"err");return;}
+                    if(r.payload){ cs.textContent="Requesting your signature (one tx for this agent's history)...";
+                        window.ethereum.request({method:"eth_sendTransaction",params:[r.payload]}).then(function(tx){
+                            return jpost("/api/memory/checkpoint-confirm",{agent:aidc,tx:tx}).then(function(r2){
+                                cs.textContent="history anchored: "+r2.count+" events, root "+String(r2.root).slice(0,10)+"... tx "+String(tx).slice(0,10)+"...";
+                                toast("history anchored by your wallet","ok"); loadMem(); loadActivity(); });
+                        }).catch(function(e){cs.textContent="Tx rejected: "+e.message;});
+                    } else { cs.textContent="history anchored (admin): "+r.count+" events, tx "+String(r.tx).slice(0,10)+"..."; toast("history anchored","ok"); loadMem(); loadActivity(); }
+                }).catch(function(e){cs.textContent="Network error: "+e.message;});
+                return;
+            }
+ if(a==="mem-verify"){
+                var aidv=$("ckAgent")?$("ckAgent").value:""; if(!aidv){toast("pick an agent","err");return;}
+                var cv=$("ckStatus"); cv.textContent="verifying...";
+                Promise.all([jget("/api/memory/checkpoint-status?agent="+encodeURIComponent(aidv)), jget("/api/memory/anchor?agent="+encodeURIComponent(aidv))]).then(function(rs){
+                    var st=rs[0], ch=rs[1];
+                    if(!ch.ok){cv.textContent="chain read failed: "+ch.error;return;}
+                    var root=(st.checkpoint||{}).root||st.current.root;
+                    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(root)).then(function(buf){
+                        var h="0x"+Array.from(new Uint8Array(buf)).map(function(x){return x.toString(16).padStart(2,"0");}).join("");
+                        var match=(h===String(ch.memory_hash).toLowerCase());
+                        cv.textContent=(match?"MATCH=true":"MATCH=false")+" · local root "+String(root).slice(0,10)+"... · chain "+String(ch.memory_hash).slice(0,10)+"... · events "+st.current.count;
+                        toast(match?"history verified on-chain":"history MISMATCH", match?"ok":"err");
+                    });
+                }).catch(function(e){cv.textContent="verify error: "+e.message;});
+                return;
+            }
  if(a==="mem-toggle"){var next=(MEM.mode==="hybrid")?"local":"hybrid";var r=await jpost("/api/memory/mode",{mode:next});toast(r.msg||("memory mode -> "+next),r.ok?"ok":"err");await loadMem();return;}
  if(a==="mem-refresh"){await loadMem();return;}
  if(a==="plug-toggle"){var pa2=$("plugAgent");var aid2=pa2?pa2.value:"";if(!aid2){toast("pick an agent in Plugins card","err");return;}var en2=((PLUG.enabled||{})[aid2]||[]).indexOf(id)>=0;var r2=await jpost("/api/plugins/toggle",{agent_id:aid2,plugin_id:id,enabled:!en2});if(r2&&r2.ok){toast(id+" "+(!en2?"ON":"OFF")+" for "+aid2,"ok");await loadPlugins();}else{toast((r2&&r2.msg)||"toggle failed","err");}return;}

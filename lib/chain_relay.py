@@ -244,3 +244,83 @@ def anchor_memory_async(agent_id, payload):
     if get_signer() == "user":
         return
     threading.Thread(target=_anchor_job, args=(agent_id, payload), daemon=True).start()
+
+# ---- backfill checkpoints (local history -> chain, user-chosen) ----
+def _ev_hash(e):
+    canon = "|".join([str(e.get("agent") or ""), str(e.get("ts") or 0), str(e.get("state") or ""),
+                      str(e.get("action") or ""), str(e.get("target") or ""), str(e.get("bubble") or "")])
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+def _merkle(hashes):
+    if not hashes:
+        return hashlib.sha256(b"empty-history").hexdigest()
+    lvl = list(hashes)
+    while len(lvl) > 1:
+        if len(lvl) % 2:
+            lvl.append(lvl[-1])
+        lvl = [hashlib.sha256((lvl[i] + lvl[i+1]).encode("utf-8")).hexdigest() for i in range(0, len(lvl), 2)]
+    return lvl[0]
+
+def history_root(agent_id):
+    evs = [e for e in memory.recent_events(2000) if (e.get("agent") or "") == agent_id]
+    evs.sort(key=lambda e: e.get("ts") or 0)
+    hashes = [_ev_hash(e) for e in evs]
+    return {"root": _merkle(hashes), "count": len(evs),
+            "last_ts": (evs[-1].get("ts") if evs else 0)}
+
+def checkpoint_status(agent_id):
+    cp = (settings.load().get("memory_checkpoints") or {}).get(agent_id) or {}
+    cur = history_root(agent_id)
+    return {"agent": agent_id, "checkpoint": cp, "current": cur,
+            "stale": bool(cp) and cp.get("root") != cur["root"]}
+
+def _save_checkpoint(agent_id, tx):
+    cur = history_root(agent_id)
+    d = settings.load()
+    d.setdefault("memory_checkpoints", {})[agent_id] = {
+        "root": cur["root"], "count": cur["count"], "last_ts": cur["last_ts"],
+        "tx": tx, "ts": int(time.time())}
+    settings.save(d)
+    try:
+        memory.log_event(agent_id, "chain", "checkpoint", "-", tx, -1)
+    except Exception:
+        pass
+    return cur
+
+def checkpoint_prepare(agent_id, user_address):
+    if get_mode() != "hybrid":
+        return {"ok": False, "error": "memory_mode is local; switch to hybrid to anchor history"}
+    cur = history_root(agent_id)
+    if cur["count"] == 0:
+        return {"ok": False, "error": "no local history for this agent"}
+    return prepare_anchor_payload(agent_id, cur["root"], user_address)
+
+def checkpoint_admin(agent_id):
+    if get_mode() != "hybrid":
+        return {"ok": False, "error": "memory_mode is local; switch to hybrid to anchor history"}
+    okc, why = is_configured()
+    if not okc:
+        return {"ok": False, "error": why}
+    cur = history_root(agent_id)
+    if cur["count"] == 0:
+        return {"ok": False, "error": "no local history for this agent"}
+    e = _env()
+    rpc = e.get("SEPOLIA_RPC_URL") or "https://rpc.sepolia.org"
+    w3 = Web3(Web3.HTTPProvider(rpc, request_kwargs={"timeout": 10}))
+    addr = Web3.to_checksum_address((e.get("STRATOFLY_CONTRACT_ADDRESS") or "").strip())
+    c = w3.eth.contract(address=addr, abi=ABI)
+    key = (e.get("STRATOFLY_CHAIN_KEY") or "").strip()
+    acct = w3.eth.account.from_key(key)
+    mem_hash = "0x" + hashlib.sha256(cur["root"].encode("utf-8")).hexdigest()
+    tx = c.functions.anchor(agent_id, mem_hash).build_transaction({
+        "from": acct.address, "nonce": w3.eth.get_transaction_count(acct.address),
+        "chainId": 11155111, "gas": 300000, "gasPrice": w3.eth.gas_price})
+    signed = w3.eth.account.sign_transaction(tx, key)
+    raw = getattr(signed, "raw_transaction", None) or getattr(signed, "rawTransaction")
+    hx = w3.eth.send_raw_transaction(raw).hex()
+    _save_checkpoint(agent_id, hx)
+    return {"ok": True, "tx": hx, "root": cur["root"], "count": cur["count"]}
+
+def checkpoint_confirm(agent_id, tx):
+    cur = _save_checkpoint(agent_id, tx)
+    return {"ok": True, "tx": tx, "root": cur["root"], "count": cur["count"]}

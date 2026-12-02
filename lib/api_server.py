@@ -516,6 +516,11 @@ class Handler(BaseHTTPRequestHandler):
                 if "agent=" in p:
                     aid = p.split("agent=")[1].split("&")[0]
                 self._send_json(chain_relay.read_anchor(aid or "scout"))
+            elif p.startswith("/api/memory/checkpoint-status"):
+                aid = ""
+                if "agent=" in p:
+                    aid = p.split("agent=")[1].split("&")[0]
+                self._send_json(chain_relay.checkpoint_status(aid or "scout"))
             elif p == "/api/memory/status":
                 self._send_json(_memory_status())
             elif p == "/api/roles":
@@ -610,6 +615,23 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(_memory_signer(b))
             elif p == "/api/memory/confirm-anchor":
                 self._send_json(_confirm_anchor(b))
+            elif p == "/api/memory/checkpoint":
+                aid = (b.get("agent") or "").strip()
+                if not aid:
+                    self._send_json({"ok": False, "error": "missing agent"}, 400); return
+                if chain_relay.get_signer() == "user":
+                    ua = (b.get("user_address") or "").strip()
+                    if not ua:
+                        self._send_json({"ok": False, "error": "missing user_address"}, 400); return
+                    self._send_json(chain_relay.checkpoint_prepare(aid, ua))
+                else:
+                    self._send_json(chain_relay.checkpoint_admin(aid))
+            elif p == "/api/memory/checkpoint-confirm":
+                aid = (b.get("agent") or "").strip()
+                tx = (b.get("tx") or "").strip()
+                if not aid or not tx:
+                    self._send_json({"ok": False, "error": "missing agent or tx"}, 400); return
+                self._send_json(chain_relay.checkpoint_confirm(aid, tx))
             elif p == "/api/memory/mode":
                 self._send_json(_memory_mode(b))
             elif p.startswith("/api/ccd/"):
