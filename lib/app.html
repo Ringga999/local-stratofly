@@ -262,6 +262,7 @@ async function act(a,id,btn){try{
  if(a==="save-recall"){var rv=parseInt($("setRecall").value,10);if(isNaN(rv)||rv<0){toast("invalid recall","err");return;}await jpost("/api/settings",{memory_recall_k:rv});toast("recall depth saved","ok");return;}
             if(a==="mem-signer"){var nx=(MEM.signer==="user")?"admin":"user";await jpost("/api/memory/signer",{signer:nx});toast("signer -> "+nx,"ok");await loadMem();return;}
  if(a==="test-user-anchor"){
+                if(MEM.mode!=="hybrid" || !MEM.configured){toast("memory mode local: switch to hybrid to test chain anchor","err");return;}
                 if(!window.userAddress){toast("Connect wallet first","err");return;}
                 var out=$("memStatus"); out.textContent="Preparing payload...";
                 jpost("/api/memory/prepare-anchor",{agent_id:"scout",payload:"test user anchor "+Date.now(),user_address:window.userAddress})
@@ -396,6 +397,7 @@ function userAnchor(aid,payload){
   .catch(function(e){ toast("anchor: "+(e.message||e),"err"); });
 }
 function maybeUserAnchor(aid,payload){
+  if(MEM.mode!=="hybrid" || !MEM.configured){ return; }
   if((MEM.signer||"admin")==="user" && window.userAddress && window.ethereum){ userAnchor(aid,payload); }
 }
 </script>

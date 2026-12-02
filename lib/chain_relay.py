@@ -159,6 +159,8 @@ def prepare_anchor_payload(agent_id, payload, user_address):
     """Build unsigned tx payload for frontend wallet signing (User-Owned)."""
     if not WEB3_OK:
         return {"ok": False, "error": "web3 not installed"}
+    if get_mode() != "hybrid":
+        return {"ok": False, "error": "memory_mode is local; chain anchor disabled"}
     try:
         e = _env()
         rpc = e.get("SEPOLIA_RPC_URL") or "https://rpc.sepolia.org"
