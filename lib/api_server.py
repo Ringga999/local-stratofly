@@ -410,6 +410,45 @@ def _reports_list():
 def _roles():
     return {"roles": role_registry.role_names(), "catalog": role_registry.catalog()}
 
+def _validate_growth(q):
+    errs = []
+    def _int(name, lo, hi):
+        v = q.get(name)
+        if v is None or v == "":
+            errs.append(name + ": missing"); return
+        try:
+            iv = int(v)
+        except Exception:
+            errs.append(name + ": must be integer"); return
+        if iv < lo or iv > hi:
+            errs.append(name + ": must be " + str(lo) + "-" + str(hi))
+    _int("quota", 0, 1000)
+    _int("mutual_min", 0, 20)
+    _int("active_days", 0, 90)
+    if q.get("visibility", "any") not in ("any", "public", "private"):
+        errs.append("visibility: must be any/public/private")
+    if q.get("ratio", "any") not in ("any", "lt", "gt"):
+        errs.append("ratio: must be any/lt/gt")
+    if q.get("not_bot", "0") not in ("0", "1"):
+        errs.append("not_bot: must be 0 or 1")
+    rows = [x for x in (q.get("list") or "").split("\n") if x.strip()]
+    if len(rows) > 500:
+        errs.append("list: max 500 rows")
+    for i, row in enumerate(rows[:500], 1):
+        parts = [p.strip() for p in row.split(",")]
+        if len(parts) != 6:
+            errs.append("row " + str(i) + ": expected 6 fields"); continue
+        for idx, nm in ((1, "followers"), (2, "following"), (3, "mutual")):
+            if parts[idx] not in ("", "null", "None"):
+                try: float(parts[idx])
+                except Exception: errs.append("row " + str(i) + ": " + nm + " not numeric")
+        if parts[4] not in ("", "null", "None"):
+            try: float(parts[4])
+            except Exception: errs.append("row " + str(i) + ": active_days not numeric")
+        if parts[5].lower() not in ("", "public", "private"):
+            errs.append("row " + str(i) + ": visibility must be public/private")
+    return errs
+
 def _plugins():
     return plugin_manager.status()
 
@@ -562,7 +601,11 @@ class Handler(BaseHTTPRequestHandler):
                         if "=" in kv:
                             k, v = kv.split("=", 1); q[k] = urllib.parse.unquote_plus(v)
                 r = p.split("/api/growth/")[1].split("?")[0]
-                if r == "dryrun": self._send_json(growth.dryrun(q))
+                if r == "dryrun":
+                    errs = _validate_growth(q)
+                    if errs:
+                        self._send_json({"ok": False, "errors": errs}, 400); return
+                    self._send_json(growth.dryrun(q))
                 else: self._send_json({"error": "not found"}, 404)
             elif p == "/memory":
                 self._send_html((Path(__file__).resolve().parent / "memory.html").read_text(encoding="utf-8"))
@@ -590,6 +633,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"error": "forbidden origin"}, 403); return
         try:
             p = self.path
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n > 8192:
+                self._send_json({"ok": False, "error": "body too large (max 8192 bytes)"}, 413); return
             b = self._read_body()
             if p == "/api/settings":
                 self._send_json({"ok": True, "changed": _apply_patch(b)})

@@ -493,8 +493,10 @@ function serverCheck(){
   var u="/api/growth/dryrun?list="+encodeURIComponent(S.rows.map(function(r){return [r.handle,r.followers,r.following,r.mutual,r.active_days,r.visibility].join(",");}).join("\n"))
     +"&quota="+c.quota+"&visibility="+c.vis+"&ratio="+c.ratio+"&mutual_min="+c.mutual+"&active_days="+c.active+"&not_bot="+(c.notbot?1:0)
     +"&blacklist="+encodeURIComponent(c.black)+"&whitelist="+encodeURIComponent(c.white);
-  jget(u).then(function(res){
-    var diff=0;
+  fetch(u).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); }).then(function(o){
+    if(!o.ok){ var j=o.j||{}; var msg=((j.errors||[]).join("; "))||j.error||"refused";
+      toast("Reconciliation refused: "+msg,null,true); log("server.validate.rejected","dryrun",msg,"rejected"); return; }
+    var res=o.j; var diff=0;
     (res.rows||[]).forEach(function(sr){ S.computed.forEach(function(lr){ if(lr.handle===sr.handle && lr.decision!==sr.decision) diff++; }); });
     log("server.reconcile","dryrun","server follow="+(res.summary?res.summary.follow:"?")+" · fail-closed diff="+diff, diff? "review":"approved");
     toast(diff? "Server agrees except "+diff+" rows: the fail-closed mirror routes unknown metadata to review (deliberate improvement over growth.py v1).":"Server and mirror fully agree.", null, !!diff);
