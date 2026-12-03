@@ -143,6 +143,7 @@ textarea{width:100%;min-height:70px;resize:vertical;font-family:var(--mono);font
 </head>
 <body>
 <header id="top">
+  <button id="backDash" title="Back to control room" onclick="location.href='/'">&larr; Control room</button>
   <div id="brand"><span class="mark"><svg class="ic" viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-9"/><path d="M4 21h16"/></svg></span>
     <span>WORKBENCH<small>SOCIAL OPS · STRATOFLY</small></span></div>
   <select id="agentSel" title="Agent"></select>
@@ -425,7 +426,12 @@ function renderStatus(){
 }
 var TABS=[["growth","Ledger"],["mgmt","Management"],["queue","Approve"],["audit","Audit"],["settings","Settings"],["generic","Prompt"]];
 function tabsForRole(){
-  if(ROLE_UI && ROLE_UI.modules){ return [["roleui",(ROLE_UI.role||S.role)+" gate"]].concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";})); }
+  if(ROLE_UI && ROLE_UI.modules){
+    var base=[["roleui",(ROLE_UI.role||S.role)+" gate"]];
+    (ROLE_UI.modules||[]).forEach(function(m){ if(m.config&&m.config.rail) base.push(["mod:"+m.type,(m.config.title||m.type)]); });
+    base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"]);
+    return base.concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";}));
+  }
   var m=modsFor(S.role);
   var g=m.some(function(x){return G_MODS.indexOf(x)>=0;});
   var mg=m.some(function(x){return M_MODS.indexOf(x)>=0;});
@@ -445,7 +451,8 @@ function renderNav(){
 function switchView(v){
   S.view=v;
   document.querySelectorAll(".view").forEach(function(el){ el.classList.toggle("on", el.id==="v-"+v); });
-  if(v==="roleui"){ renderRoleUI(); }
+  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
+  applyRoleBand();
   renderNav();
 }
 function renderAll(){ decide(); renderTable(); renderInsp(); renderQueue(); renderAudit(); renderDrafts(); renderCal(); renderStatus(); }
@@ -577,6 +584,7 @@ function boot(){
   $("views").innerHTML = '<option value="">— saved —</option>'+S.views.map(function(v,i){return '<option value="'+i+'">'+esc(v.name)+'</option>';}).join("");
   S.cal = lsGet("sf_cal_"+S.agent,{});
   loadSettings(); renderNav(); renderAll();
+  applyRoleBand();
   loadRoleUI(S.role).then(function(){ renderNav(); var tb=tabsForRole(); if(ROLE_UI && ROLE_UI.modules){ switchView("roleui"); } else if(!tb.some(function(x){return x[0]===S.view;})){ switchView(tb[0][0]); } });
   var tabs=tabsForRole();
   switchView(tabs.some(function(t){return t[0]===S.view;})? S.view : tabs[0][0]);
@@ -712,6 +720,118 @@ function bind(){
   });
   setInterval(function(){ $("stClock").textContent=new Date().toLocaleTimeString("en-GB",{hour12:false}); },1000);
 }
+function renderExtra(v){
+  try{ renderExtraInner(v); }catch(err){
+    var el=$("roleuiList");
+    if(el) el.innerHTML='<div class="row"><div class="g"><b>render error (honest)</b><small>'+esc(v+" :: "+(err&&err.message||err))+'</small></div></div>';
+    console.error("renderExtra", v, err);
+  }
+}
+function renderExtraInner(v){
+  $("roleuiTitle").textContent=((ROLE_UI&&ROLE_UI.role)||S.role)+" modules";
+  var el=$("roleuiList");
+  if(v==="chat"){
+    S.chat=S.chat||lsGet("sf_chat_"+S.agent,[]);
+    $("roleuiTitle").textContent="Chat · @"+S.agent;
+    el.innerHTML='<div class="row" style="display:block"><b class="micro">Thread (stored on this device)</b>'
+      +'<div id="chatBox" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto">'
+      +(S.chat.map(function(m){return '<div class="row"><div class="g"><b>'+esc(m.who)+'</b><small style="white-space:pre-wrap">'+esc(m.text)+'</small>'
+        +((m.files&&m.files.length)?'<small class="t">files: '+esc(m.files.join(", "))+'</small>':'')+'</div><span class="t">'+esc(m.ts)+(m.pending?' · …':'')+'</span></div>';}).join("")||'<div class="row"><div class="g"><small>empty thread</small></div></div>')
+      +'</div><textarea id="chatIn" placeholder="Ask this agent anything; attachments become context"></textarea>'
+      +'<div class="row"><input type="file" id="chatFile" multiple style="display:none"><button id="attachBtn">attach</button>'
+      +'<button id="chatSend">send</button><button id="chatClear">clear thread</button><span class="t" id="chatFiles">no files</span></div></div>';
+    return;
+  }
+  if(v==="guide"){
+    var e=(S.catalog||{})[S.role]||{};
+    $("roleuiTitle").textContent="Guide · "+S.role;
+    var mods=(ROLE_UI&&ROLE_UI.modules||[]).map(function(m){return "- "+(m.config&&m.config.title||m.type);}).join("\n");
+    var priv=e.privileges?Object.keys(e.privileges).filter(function(k){return e.privileges[k];}).join(", "):"—";
+    el.innerHTML='<div class="row" style="display:block"><b class="micro">Purpose</b><p style="margin:4px 0">'+esc(e.description||e.persona||"Role guide pending.")+'</p>'
+      +((ROLE_UI&&ROLE_UI.guide)?'<b class="micro">Notes</b><pre>'+esc(ROLE_UI.guide)+'</pre>':'')
+      +'<b class="micro">Your tools here</b><pre>'+esc(mods||"—")+'</pre>'
+      +'<b class="micro">Privileges (mirror, never exceed)</b><pre>'+esc(priv)+'</pre>'
+      +'<b class="micro">3-step flow</b><pre>1. fill inputs / attach references\n2. generate preview or run (simulated)\n3. approve in queue — humans execute</pre></div>';
+    return;
+  }
+  if(v==="packs"){
+    $("roleuiTitle").textContent="Packs · @"+S.agent;
+    el.innerHTML='<div class="row"><div class="g"><small>loading packs…</small></div></div>';
+    jget("/api/plugins").then(function(p){ var en=(p.enabled||{})[S.agent]||[];
+      el.innerHTML='<div class="row" style="display:block"><b class="micro">Skill packs for this agent</b>'
+        +((p.plugins||[]).map(function(pl){ var on=en.indexOf(pl.id)>=0;
+          return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+'</small></div>'
+            +'<span class="chip '+(on?"ok":"skip")+'">'+(on?"ON":"OFF")+'</span>'
+            +'<button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>'; }).join("")||'<div class="row"><div class="g"><small>no packs cataloged</small></div></div>')
+        +'</div>';
+    }).catch(function(){ el.innerHTML='<div class="row"><div class="g"><small>packs unavailable (engine offline)</small></div></div>'; });
+    return;
+  }
+  if(v.indexOf("mod:")===0){
+    var t=v.slice(4), m=null; (ROLE_UI.modules||[]).forEach(function(x){ if(x.type===t) m=x; });
+    $("roleuiTitle").textContent=(m&&m.config&&m.config.title)||t;
+    el.innerHTML=m?renderRoleModule(m):'<div class="row"><div class="g"><small>module missing</small></div></div>';
+    return;
+  }
+  renderRoleUI();
+}
+$("roleuiList").addEventListener("click",function(e){
+  var pb=e.target.closest("[data-pack]");
+  if(pb){ var on=pb.textContent==="disable";
+    fetch("/api/plugins/toggle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent_id:S.agent,plugin_id:pb.dataset.pack,enabled:!on})})
+      .then(function(){ log("packs."+(!on?"on":"off"),S.agent,pb.dataset.pack,"approved"); renderExtra("packs"); });
+    return; }
+  if(e.target.id==="chatSend"){
+    var txt=$("chatIn").value.trim();
+    if(!txt&&!(S.pendingFiles||[]).length){ toast("Write a message or attach a file.",null,true); return; }
+    S.chat=S.chat||[]; var names=(S.pendingFiles||[]).map(function(f){return f.name;});
+    var ctx=(S.pendingFiles||[]).map(function(f){return "["+f.name+"]\n"+(f.text||"");}).join("\n");
+    S.chat.push({who:"you",text:txt,ts:now(),files:names});
+    var think={who:"@"+S.agent,text:"thinking…",ts:now(),pending:true};
+    S.chat.push(think); lsSet("sf_chat_"+S.agent,S.chat);
+    S.pendingFiles=[]; renderExtra("chat");
+    log("chat.ask",S.agent,txt.slice(0,40),"pending");
+    var done=false;
+    var to=setTimeout(function(){ if(done)return; done=true;
+      think.pending=false; think.text="(no response within 45s; engine silent — honest timeout)";
+      lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.timeout",S.agent,"45s","review"); },45000);
+    askEngine((ctx?ctx+"\n\n":"")+txt,function(ans){ if(done)return; done=true; clearTimeout(to);
+      think.pending=false; think.who=ans?"@"+S.agent:"local (no key)";
+      think.text=ans||"Engine/key unavailable; no fabricated answer.";
+      lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat");
+      log("chat.reply",S.agent,ans?"engine answer":"local honest fallback",ans?"approved":"review"); });
+    return; }
+  if(e.target.id==="chatClear"){ S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,"thread cleared","info"); renderExtra("chat"); return; }
+  if(e.target.id==="attachBtn"){ $("chatFile").click(); return; }
+});
+$("roleuiList").addEventListener("change",function(e){
+  if(e.target.id==="chatFile"){
+    S.pendingFiles=S.pendingFiles||[];
+    Array.prototype.slice.call(e.target.files).forEach(function(f){
+      if(f.size>2*1024*1024){ toast("File too large (>2MB): "+f.name,null,true); log("attach.refused",f.name,f.size+" bytes","rejected"); return; }
+      if(S.pendingFiles.length>=5){ toast("Max 5 files per message.",null,true); return; }
+      var rec={name:f.name,size:f.size,text:null};
+      if(/\.(txt|md|json|py|csv|html|js)$/i.test(f.name)||/text\//.test(f.type)){ var r=new FileReader(); r.onload=function(){ rec.text=String(r.result).slice(0,20000); }; r.readAsText(f); }
+      else if(/^image\//.test(f.type)&&f.size<=200*1024){ var r2=new FileReader(); r2.onload=function(){ rec.text="(image reference stored: "+f.name+")"; }; r2.readAsDataURL(f); }
+      else { rec.text="(binary reference: "+f.name+")"; }
+      S.pendingFiles.push(rec); log("attach",f.name,f.size+" bytes","info"); });
+    var cf=$("chatFiles"); if(cf) cf.textContent=(S.pendingFiles||[]).length+" file(s) ready";
+    e.target.value=""; }
+});
+function applyRoleBand(){
+  var q=$("quota"); if(!q) return;
+  var show=false;
+  if(ROLE_UI && ROLE_UI.band) show = ROLE_UI.band==="growth";
+  else if(ROLE_UI && ROLE_UI.modules) show = (ROLE_UI.modules||[]).some(function(m){ return m.type==="growth" || (m.config&&m.config.band==="growth"); });
+  else { var e=(S.catalog||{})[S.role]||{}; show=(e.modules||[]).indexOf("growth")>=0; }
+  var node=q, wrap=null;
+  while(node && node!==document.body){ if(node.querySelector && node.querySelector("#quota") && node.querySelector("#loadSample")){ wrap=node; break; } node=node.parentElement; }
+  if(wrap){ wrap.style.display = show? "" : "none"; return; }
+  ["qMinus","quota","qPlus","vis","ratio","mutual","active","notbot","black","white","mutualOut","activeOut","views","saveView","resetCtl","loadSample","loadSample2"].forEach(function(id){
+    var el=$(id); if(!el) return;
+    var row=el.closest(".row")||el.closest("label")||el.parentElement; if(row) row.style.display = show? "" : "none";
+  });
+}
 var ROLE_UI=null;
 function loadRoleUI(role){
   return import("/static/roles/"+String(role).toLowerCase()+".js")
@@ -770,7 +890,7 @@ function renderRoleUI(){
   var el=$("roleuiList");
   if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback).</p></div>'; return; }
   $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
-  el.innerHTML=(ROLE_UI.modules||[]).map(renderRoleModule).join("");
+  el.innerHTML=(ROLE_UI.modules||[]).filter(function(m){return !(m.config&&m.config.rail);}).map(renderRoleModule).join("");
 }
 bind(); probeServer();
 </script>
