@@ -19,9 +19,18 @@ td{padding:5px 8px;border-bottom:1px solid var(--line)}
 .badge.ok{color:var(--green);border-color:var(--green)}.badge.bad{color:var(--red);border-color:var(--red)}.badge.warn{color:var(--amber);border-color:var(--amber)}
 .toast{position:fixed;right:16px;bottom:16px;max-width:340px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:11px;opacity:0;transition:.25s;z-index:9}
 .toast.show{opacity:1}.toast.err{border-left-color:var(--red)}.toast.ok{border-left-color:var(--green)}
+.tabs{display:flex;gap:4px;padding:10px 18px 0;max-width:1100px;margin:0 auto}
+.tab{background:var(--card);border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:7px 14px;font-size:12px;color:var(--mut);cursor:pointer}
+.tab.active{color:var(--accent);border-color:var(--accent);border-bottom:1px solid var(--bg);background:var(--bg);font-weight:600}
+.pane.hidden{display:none}
+.ccd-summary{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px}
+.ccd-summary .chip{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.ccd-summary .chip.ok{color:var(--green);border-color:var(--green)}
+iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-radius:8px;background:var(--card2);margin-top:10px}
 </style></head><body>
 <header><button class="btn" onclick="location.href='/'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
-<div class="wrap">
+<div class="tabs" id="tabs"><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
+<div class="wrap"><div id="paneMem" class="pane">
  <div class="card"><h2>Mode &amp; signer</h2><div class="mut" id="memStatus">checking...</div>
   <div class="row" style="margin-top:8px"><button class="btn" id="memToggle">mode: -</button><button class="btn" id="memRefresh">refresh</button><button class="btn" id="memSigner">signer: -</button><button class="btn" id="contractLink">View contract on Etherscan</button></div>
   <div class="mut" style="font-size:10px;margin-top:6px">Local always works. Hybrid adds Sepolia proof. Switching to hybrid never prompts your wallet by itself; anchoring is always your explicit choice.</div></div>
@@ -29,9 +38,23 @@ td{padding:5px 8px;border-bottom:1px solid var(--line)}
   <div class="row"><select id="ckAgent"></select><button class="btn btn-primary" id="ckRun">Anchor / update history</button><button class="btn" id="ckVerify">Verify history</button><button class="btn" id="ckOpen">Open last tx on Etherscan</button></div>
   <div class="mut" id="ckStatus" style="margin-top:8px">pick an agent</div><div class="mono" id="ckLinks" style="margin-top:6px"></div></div>
  <div class="card"><h2>History overview</h2><table><thead><tr><th>agent</th><th>events</th><th>checkpoint root</th><th>state</th><th>proof</th></tr></thead><tbody id="histBody"></tbody></table></div>
- <div class="card"><h2>Concordium identity (separate chain, separate story)</h2>
-  <div class="mut">Agent badges / agent-card / registry live on Concordium, not here. This page only handles Sepolia memory proof.</div>
-  <div class="row" style="margin-top:8px"><button class="btn btn-primary" onclick="location.href='/ccd'">Open Concordium page</button></div></div>
+</div>
+ <div id="paneCcd" class="pane hidden">
+  <div class="card"><h2>Concordium · identity &amp; proof</h2>
+   <div class="mut">Agent identity (register, badge, verify) and Concordium checkpoints (Option D, coming) — one home with Sepolia memory. Your Concordium wallet is used directly inside the iframe below.</div>
+   <div class="ccd-summary" id="ccdSummary"><span class="mut">loading status...</span></div>
+   <div class="row" style="margin-top:10px"><button class="btn" id="ccdReload">reload status</button><button class="btn" onclick="window.open('/ccd','_blank','noopener')">Open full Concordium page (fallback)</button></div>
+   <iframe id="ccdFrame" class="ccd-frame" src="about:blank" data-src="/ccd" title="Concordium C1"></iframe>
+   <div class="mut" style="font-size:10px;margin-top:6px">If the wallet popup does not appear inside the iframe, use "Open full page" — browser extensions do not always inject into same-origin iframes.</div>
+  </div>
+ </div>
+ <div id="paneSet" class="pane hidden">
+  <div class="card"><h2>Chain settings (per need)</h2>
+   <div class="mut">Choose which chains are active for your needs. Sepolia OFF = local-only (memory engine keeps running, without proofs). Concordium OFF = identity tab hidden and iframe not loaded. No data is deleted by these toggles.</div>
+   <div class="row" style="margin-top:10px"><button class="btn" id="setSepolia">Sepolia proof: -</button><button class="btn" id="setCcd">Concordium: -</button><button class="btn" id="setRefresh">refresh</button></div>
+   <div class="mut mono" id="setNote" style="margin-top:8px"></div>
+  </div>
+ </div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
@@ -41,6 +64,58 @@ function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+" "
 function jpost(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
 function toast(m,k){var t=$("toast");t.textContent=m;t.className="toast show "+(k||"");setTimeout(function(){t.className="toast";},3200);}
 var MEM={},LASTTX="",AGENTS=[];
+function switchTab(name){
+ var tabs=document.querySelectorAll("#tabs .tab");
+ for(var i=0;i<tabs.length;i++){ tabs[i].classList.toggle("active", tabs[i].getAttribute("data-tab")===name); }
+ var pm=document.getElementById("paneMem"); var pc=document.getElementById("paneCcd");
+ var ccdOn = localStorage.getItem("sf_ccd_on")!=="0";
+ for(var j=0;j<tabs.length;j++){ var tn=tabs[j].getAttribute("data-tab"); if(tn==="ccd"){ tabs[j].style.display=ccdOn?"":"none"; } if(tn==="set"&&!ccdOn&&name==="set"){ /* tetap boleh buka settings */ } }
+ pm.classList.toggle("hidden", name!=="mem");
+ pc.classList.toggle("hidden", !(name==="ccd"&&ccdOn));
+ var ps=document.getElementById("paneSet"); if(ps){ ps.classList.toggle("hidden", name!=="set"); }
+ if(name==="ccd"&&ccdOn){
+   var fr=document.getElementById("ccdFrame");
+   if(fr){
+     if(fr.getAttribute("src")==="about:blank"){ fr.setAttribute("src", fr.getAttribute("data-src")); }
+     var doBridge=function(){ var ok=false; try{ if(window.concordium && fr.contentWindow){ fr.contentWindow.concordium=window.concordium; ok=true; } }catch(e){ ok=false; }
+       var s=document.getElementById("ccdSummary");
+       if(s){ var old=s.querySelector("#bridgeChip"); if(old) old.remove();
+         var c=document.createElement("span"); c.id="bridgeChip"; c.className="chip"+(ok?" ok":""); c.textContent="wallet bridge: "+(ok?"active":"unavailable (use full page)"); s.appendChild(c); } };
+     fr.onload=doBridge; setTimeout(doBridge,1500); setTimeout(doBridge,4000);
+   }
+   loadCcdSummary();
+ }
+ if(name==="set"){ renderSet(); }
+}
+function loadCcdSummary(){
+ jget("/api/ccd/status").then(function(s){
+  var sum=document.getElementById("ccdSummary"); if(!sum) return;
+  var tokens=(s.tokens&&s.tokens.length)?s.tokens.length:0;
+  var net=s.genesis||"testnet";
+  sum.innerHTML='<span class="chip '+(window.concordium?"ok":"")+'">Concordium wallet: '+(window.concordium?"detected (top frame)":"not injected")+'</span>'
+    +'<span class="chip">network: '+net+'</span>'
+    +'<span class="chip">tokens: '+tokens+'</span>'
+    +'<span class="chip">session: '+(s.sessionOk?"ok":"not connected")+'</span>';
+ }).catch(function(e){ var s=document.getElementById("ccdSummary"); if(s) s.innerHTML='<span class="mut">status load err: '+e.message+'</span>'; });
+}
+(function(){ var tabs=document.querySelectorAll("#tabs .tab"); for(var i=0;i<tabs.length;i++){ tabs[i].onclick=function(){ switchTab(this.getAttribute("data-tab")); }; } var r=document.getElementById("ccdReload"); if(r) r.onclick=loadCcdSummary; })();
+function bridgeWalletNow(){ var fr=document.getElementById("ccdFrame"); if(!fr) return false; try{ if(window.concordium && fr.contentWindow){ fr.contentWindow.concordium=window.concordium; return true; } }catch(e){} return false; }
+function renderSet(){
+ var ccdOn = localStorage.getItem("sf_ccd_on")!=="0";
+ var bs=document.getElementById("setSepolia"); var bc=document.getElementById("setCcd"); var nt=document.getElementById("setNote");
+ if(bs) bs.textContent="Sepolia proof: "+(MEM.mode==="hybrid"?"ON (hybrid)":"OFF (local-only)")+" (click)";
+ if(bc) bc.textContent="Concordium: "+(ccdOn?"ON":"OFF")+" (click)";
+ if(nt) nt.textContent="server mode: "+(MEM.mode||"?")+" · concordium tab: "+(ccdOn?"visible":"hidden")+" · changes apply immediately; Sepolia proof uses the existing /api/memory/mode endpoint.";
+}
+(function(){
+ var bs=document.getElementById("setSepolia");
+ if(bs) bs.onclick=function(){ var nx=(MEM.mode==="hybrid")?"local":"hybrid"; jpost("/api/memory/mode",{mode:nx}).then(function(){ toast("Sepolia proof -> "+nx,"ok"); loadMem().then(renderSet); }); };
+ var bc=document.getElementById("setCcd");
+ if(bc) bc.onclick=function(){ var on=localStorage.getItem("sf_ccd_on")!=="0"; localStorage.setItem("sf_ccd_on", on?"0":"1"); toast("Concordium -> "+(on?"OFF":"ON"),"ok"); switchTab(on?"mem":(localStorage.getItem("sf_ccd_on")!=="0"?"ccd":"mem")); renderSet(); };
+ var sr=document.getElementById("setRefresh");
+ if(sr) sr.onclick=function(){ loadMem().then(renderSet); loadCcdSummary(); };
+ if(localStorage.getItem("sf_ccd_on")==="0"){ var tb=document.querySelector('#tabs .tab[data-tab="ccd"]'); if(tb) tb.style.display="none"; }
+})();
 var EX="https://sepolia.etherscan.io/";
 function txlink(tx){return '<a href="'+EX+'tx/'+esc(tx)+'" target="_blank" rel="noopener">'+esc(String(tx).slice(0,14))+'...</a>';}
 function loadMem(){return jget("/api/memory/status").then(function(m){MEM=m;
