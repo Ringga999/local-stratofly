@@ -9,7 +9,7 @@ pre{background:var(--card2);border:1px solid var(--line);border-radius:8px;paddi
 </style></head><body>
 <header><a href="/">&larr; Dashboard</a><h1>Concordium C1</h1><span class="note" id="hNet"></span></header>
 <main>
-<div class="card"><div class="row" id="chips"></div><div class="row"><button class="primary" id="bConnect">Connect</button><button id="bCard">Card</button><button id="bPrepare">Prepare</button><button id="bSchema">Schema</button><button class="primary" id="bSubmit" disabled>Submit</button><button id="bConfirm">Confirm</button><button id="bBadge" disabled>Badge</button></div><div class="note">Type=AccountTransactionType.Update(2); payload instance SDK; schema=getEmbeddedModuleSchema. Wallet tanda tangan; engine tanpa key; testnet-only.</div></div>
+<div class="card"><div class="row" id="chips"></div><div class="row"><button class="primary" id="bConnect">Connect</button><button id="bCard">Card</button><button id="bPrepare">Prepare</button><button id="bSchema">Schema</button><button class="primary" id="bSubmit" disabled>Submit</button><button id="bConfirm">Confirm</button><button id="bBadge" disabled>Badge</button><button id="bPin" disabled>Pin</button><button id="bVerify" disabled>Verify</button></div><div class="note">Type=AccountTransactionType.Update(2); payload instance SDK; schema=getEmbeddedModuleSchema. Wallet tanda tangan; engine tanpa key; testnet-only.</div></div>
 <div class="card"><b>Log</b><pre id="log"></pre></div>
 </main>
 <script src="/static/concordium-web-sdk.js"></script>
@@ -17,17 +17,19 @@ pre{background:var(--card2);border:1px solid var(--line);border-radius:8px;paddi
 var SDK=window.concordiumSDK;
 var MODULE_REF="0e57473715d1c2a364fa626b8783688db32b7fac9d0e2fc97043da91e1a7d3eb";
 var RAW="https://raw.githubusercontent.com/Ringga999/local-stratofly/main/docs/agent-card.json";
-var S={account:null,genesis:null,grpc:null,card:null,hash:null,prep:null,schemaB64:null,schemaVer:null,payload:null,tx:null,token:null,badge:null};
+var S={account:null,genesis:null,grpc:null,card:null,hash:null,prep:null,schemaB64:null,schemaVer:null,payload:null,tx:null,token:null,badge:null,pinOk:null,modBuffer:null};
 function log(m){document.getElementById('log').textContent+=m+"\n";}
 function b64(u8){var s="";for(var i=0;i<u8.length;i+=0x8000){s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));}return btoa(s);}
 function unwrapOpt(v){if(v&&typeof v==="object"){if("Some" in v){var a=v.Some;return Array.isArray(a)&&a.length===1?a[0]:(Array.isArray(a)?a:null);}if("None" in v){return null;}}return v;}
 function toSchemaJson(pj){if(!pj||typeof pj!=="object")return pj;var o={};for(var k in pj){o[k]=unwrapOpt(pj[k]);}return o;}
 function leb(u,i){var r=0,s=0;for(;;){var b=u[i++];r|=(b&0x7f)<<s;if(!(b&0x80))break;s+=7;}return [r,i];}
 function secVer(u8){try{var i=8;while(i<u8.length){var id=u8[i++];var a=leb(u8,i);i=a[1];var end=i+a[0];if(id===0){var n=leb(u8,i);var name=new TextDecoder().decode(u8.slice(n[1],n[1]+n[0]));if(name.indexOf("concordium-schema")===0){if(name.slice(-2)==="v3")return 3;if(name.slice(-2)==="v2")return 2;if(name.slice(-2)==="v1")return 1;return 0;}}i=end;}return 1;}catch(e){return 1;}}
-function chips(){var c=[["session",S.account&&S.genesis],["card",S.card],["prepare",S.prep],["schema",S.schemaB64],["tx",S.tx],["registered",S.token],["badge",S.badge]];
+function chips(){var c=[["session",S.account&&S.genesis],["card",S.card],["prepare",S.prep],["schema",S.schemaB64],["tx",S.tx],["registered",S.token],["badge",S.badge],["pin",S.pinOk]];
  document.getElementById('chips').innerHTML=c.map(function(x){return '<span class="chip '+(x[1]?'ok':'')+'">'+x[0]+': '+(x[1]?'ok':'pending')+'</span>';}).join('');
  document.getElementById('bSubmit').disabled=!(S.prep&&S.schemaB64&&S.payload&&S.account);
- document.getElementById('bBadge').disabled=!(S.token&&S.card);}
+ document.getElementById('bBadge').disabled=!(S.token&&S.card);
+ document.getElementById('bPin').disabled=!(S.token&&S.schemaB64&&S.account&&S.hash&&S.modBuffer);
+ document.getElementById('bVerify').disabled=!(S.token&&S.account);}
 function jp(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json();});}
 document.getElementById('bConnect').onclick=function(){
  if(!window.concordium){log("wallet not detected");return;}
@@ -60,11 +62,11 @@ document.getElementById('bSchema').onclick=function(){
    try{ ps=SDK.getUpdateContractParameterSchema(mod.buffer,cn,en,(mod.type==="unversioned"?sv:undefined)); }catch(e){ log("paramSchema err: "+((e&&e.message)||e)); }
    if(!ps||!ps.length){log("param schema kosong; abort");return;}
    S.schemaB64=b64(new Uint8Array(mod.buffer));
+   S.modBuffer=mod.buffer;
    S.paramJson=S.prep?S.prep.parameter_json:null;
-   var ok=false;
-   try{ SDK.serializeUpdateContractParameters(cn,en,S.paramJson,mod.buffer,undefined,true); ok=true; }catch(e){ log("dry-serialize err: "+((e&&e.message)||e)); }
-   if(!ok||!S.paramJson){log("schema/param gate: abort");return;}
+   if(S.paramJson){ try{ SDK.serializeUpdateContractParameters(cn,en,S.paramJson,mod.buffer,undefined,true); log("register dry-serialize OK"); }catch(e){ log("register dry-serialize err (Prepare dulu bila mau submit register): "+((e&&e.message)||e)); } } else { log("schema OK; param register belum ada (Prepare opsional untuk pin)"); }
    S.schemaVer=undefined;
+   chips();
    log("schema b64 len="+S.schemaB64.length+" ver=undefined (builder JSON as-is; dry-serialize OK)");chips();
   }).catch(function(e){log("schema promise err: "+((e&&e.message)||e));});
  }catch(e){ log("schema sync err: "+((e&&e.message)||e)); }
@@ -96,5 +98,46 @@ document.getElementById('bBadge').onclick=function(){ if(!S.token||!S.card){log(
  .catch(function(e){ log("badge MCP gagal/timeout: "+((e&&e.message)||e)+" -> local-forced ..."); body.local=1; jp('/api/ccd/badge',body).then(applyBadge).catch(function(e2){log("badge local err: "+((e2&&e2.message)||e2));}); }); };
 function pickToken(list){ if(!list||!list.length) return null; if(S.hash){ var want=S.hash.replace(/^0x/,"").toLowerCase(); for(var i=0;i<list.length;i++){ var mh=((list[i].metadata_hash||"")+"").replace(/^0x/,"").toLowerCase(); if(mh && mh===want) return list[i].token_id; } } return list[0].token_id; }
 function pollConfirm(n){ jp('/api/ccd/confirm',{owner:S.account||""}).then(function(r){ log("confirm: "+JSON.stringify(r).slice(0,600)); if(r.ok&&r.count>0){ S.token=pickToken(r.new||r.agents); log("token_id: "+S.token); chips(); } else if(n>0){ setTimeout(function(){pollConfirm(n-1);},15000); } }); }
+document.getElementById('bPin').onclick=function(){
+ if(!(S.token&&S.schemaB64&&S.account&&S.hash&&S.modBuffer)){log("pin gate: butuh token+schema+card+connect");return;}
+ log("pin prep -> MCP ...");
+ Promise.race([jp('/api/ccd/pin',{token_id:S.token,card_hash:(S.hash||"").replace(/^0x/,""),sender:S.account,agent_uri:RAW}), new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout 25s"));},25000);})])
+ .then(function(r){
+   var d=(r&&r.data)||r||{};
+   log("pin prep: "+JSON.stringify(d).slice(0,300));
+   if(d.text&&/error/i.test(d.text)){log("pin prep err (MCP): kirim pesan ini ke asisten");return;}
+   var receive=d.receive_name||d.receiveName||"";
+   var params=d.parameter_json||d.parameters||null;
+   if(!receive||!params){log("pin prep: receive_name/parameter_json tidak ada; abort tanpa popup");return;}
+   var parts=receive.split("."); var cn2=parts[0], en2=parts.slice(1).join(".");
+   var cno=(SDK.ContractName&&SDK.ContractName.fromString)?SDK.ContractName.fromString(cn2):cn2;
+   var eno=(SDK.EntrypointName&&SDK.EntrypointName.fromString)?SDK.EntrypointName.fromString(en2):en2;
+   try{ SDK.serializeUpdateContractParameters(cno,eno,params,S.modBuffer,undefined,true); }catch(e){ log("pin dry-serialize err: "+((e&&e.message)||e)+" ; abort tanpa popup"); return; }
+   log("pin dry-serialize OK -> minta tanda tangan ...");
+   var rn=(SDK.ReceiveName&&SDK.ReceiveName.fromString)?SDK.ReceiveName.fromString(receive):new SDK.ReceiveName(receive);
+   var amt=null,adr=null;
+   try{amt=new SDK.CcdAmount(0n);}catch(e){amt=SDK.CcdAmount.fromCcd(0);}
+   try{adr=new SDK.ContractAddress(12802n,0n);}catch(e){adr=SDK.ContractAddress.create(12802n,0n);}
+   var payload={amount:amt,contractAddress:adr,receiveName:rn,maxContractExecutionEnergy:30000n};
+   window.concordium.sendTransaction(S.account,SDK.AccountTransactionType.Update,payload,params,S.schemaB64,S.schemaVer)
+   .then(function(tx){S.pinOk=tx;log("PIN TX: "+tx);chips();pollConfirm(4);})
+   .catch(function(e){log("pin reject: "+((e&&e.message)||e));});
+ })
+ .catch(function(e){ log("pin prep gagal/timeout: "+((e&&e.message)||e)); });
+};
+document.getElementById('bVerify').onclick=function(){
+ jp('/api/ccd/confirm',{owner:S.account||""}).then(function(r){
+   var list=(r&&r.agents)||[]; var me=null;
+   for(var i=0;i<list.length;i++){ if(String(list[i].token_id)===String(S.token)) me=list[i]; }
+   if(!me){log("verify: token "+S.token+" tidak ditemukan di registry");return;}
+   var mh=((me.metadata_hash||"")+"").replace(/^0x/,"").toLowerCase();
+   var want=(S.hash||"").replace(/^0x/,"").toLowerCase();
+   log("verify: uri="+me.agent_uri+" hash="+mh);
+   if(mh&&mh===want){log("VERIFY MATCH: hash on-chain == hash card ("+want.slice(0,10)+"...)");}
+   else if(!mh&&me.agent_uri===RAW){log("VERIFY URI MATCH: agent_uri on-chain == card publik; metadata_hash tidak diproyeksikan agents_by_owner -> bukti hash = parameter TX register/pin di ccdscan");}
+   else{log("VERIFY MISMATCH: on-chain "+mh+" vs card "+want);}
+   log("agents raw: "+(((r&&r.agents_preview)||"")+"").slice(0,300));
+ });
+};
 chips();log("C1-b wiring ready. SDK UMD: "+(SDK?"loaded":"MISSING")+" | type Update="+ (SDK&&SDK.AccountTransactionType?SDK.AccountTransactionType.Update:"?"));
 </script></body></html>

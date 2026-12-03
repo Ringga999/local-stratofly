@@ -70,7 +70,7 @@ def confirm(owner):
         if tid is None: return None
         return {"token_id": str(tid), "owner": a.get("owner", owner),
                 "agent_uri": a.get("agent_uri", a.get("uri", a.get("agentUri", ""))),
-                "metadata_hash": a.get("metadata_hash", a.get("metadataHash", ""))}
+                "metadata_hash": a.get("metadata_hash", a.get("metadataHash", a.get("metadata_hash_hex", "")))}
     def walk(x, depth=0):
         if depth > 6: return
         if isinstance(x, str):
@@ -97,7 +97,7 @@ def confirm(owner):
         if found: raw = alt
     return {"ok": True, "count": len(found), "agents": found, "new": found,
             "raw_keys": (list(raw.keys()) if isinstance(raw, dict) else type(raw).__name__),
-            "raw_preview": _json.dumps(raw)[:400]}
+            "raw_preview": _json.dumps(raw)[:400], "agents_preview": _json.dumps(raw.get("data") if isinstance(raw, dict) else raw)[:600]}
 
 def badge(card_json, owner, token_id, agent_uri="", card_hash="", local=False):
     import json as _json
@@ -114,7 +114,11 @@ def badge(card_json, owner, token_id, agent_uri="", card_hash="", local=False):
              "agent_uri": agent_uri, "metadata_hash": card_hash, "badge_sha256": card_hash,
              "source": "local-fallback: MCP config missing agent_uri; hash = on-chain register hash"}
     return r
-def pin(token_id, card_hash, sender):
-    return mcp("build_set_agent_uri", {"token_id": token_id, "metadata_hash_hex": card_hash, "sender": sender})
+def pin(token_id, card_hash, sender, agent_uri=""):
+    args = {"token_id": token_id, "card_hash": card_hash, "sender": sender, "owner_account": sender}
+    if agent_uri:
+        args["agent_uri"] = agent_uri
+    return mcp("build_set_agent_uri", args)
+
 def status():
     return {"ok": True, "map": _load()}
