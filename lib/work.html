@@ -481,7 +481,7 @@ function jget(u){ return fetch(u).then(function(r){ if(!r.ok) throw new Error(r.
 function probeServer(){
   jget("/api/state").then(function(st){
     S.srv=true;
-    if(st && st.agents){ S.agents = st.agents.map(function(a){ return {id:a.id, role:a.role||"Operator"}; }); }
+    if(st && st.agents){ S.agents = st.agents.map(function(a){ return {id:a.id, role:a.role||"Operator", killed:!!a.killed}; }); }
     var me=S.agents.filter(function(a){return a.id===S.agent;})[0];
     if(me) S.role=me.role;
     jget("/api/roles").then(function(r){ S.catalog=r.catalog||{}; }).catch(function(){ S.catalog={}; }).then(function(){ boot(); });
@@ -492,7 +492,7 @@ function serverCheck(){
   var c=S.crit;
   var u="/api/growth/dryrun?list="+encodeURIComponent(S.rows.map(function(r){return [r.handle,r.followers,r.following,r.mutual,r.active_days,r.visibility].join(",");}).join("\n"))
     +"&quota="+c.quota+"&visibility="+c.vis+"&ratio="+c.ratio+"&mutual_min="+c.mutual+"&active_days="+c.active+"&not_bot="+(c.notbot?1:0)
-    +"&blacklist="+encodeURIComponent(c.black)+"&whitelist="+encodeURIComponent(c.white);
+    +"&blacklist="+encodeURIComponent(c.black)+"&whitelist="+encodeURIComponent(c.white)+"&agent="+encodeURIComponent(S.agent);
   fetch(u).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); }).then(function(o){
     if(!o.ok){ var j=o.j||{}; var msg=((j.errors||[]).join("; "))||j.error||"refused";
       toast("Reconciliation refused: "+msg,null,true); log("server.validate.rejected","dryrun",msg,"rejected"); return; }
@@ -584,6 +584,9 @@ function boot(){
   }
   $("agentSel").innerHTML = S.agents.map(function(a){ return '<option value="'+esc(a.id)+'" '+(a.id===S.agent?"selected":"")+'>'+esc(a.id)+'</option>'; }).join("");
   $("roleBadge").textContent = S.role + (S.preview?" · preview":"");
+  var meK=null; S.agents.forEach(function(a){ if(a.id===S.agent) meK=a; });
+  S.killed = !!(meK && meK.killed);
+  if(S.killed){ toast("kill-switch active (server-persisted)",null,true); renderStatus(); }
   $("whoName").textContent = "@"+S.agent; $("whoRole").textContent = S.role + (((S.catalog||{})[S.role]||{}).description ? " · " + String(((S.catalog||{})[S.role]||{}).description).split(";")[0] : "");
   if(!S.rows.length) seedRows();
   S.views = lsGet("sf_views_"+S.agent,[]);
@@ -651,7 +654,10 @@ function bind(){
   $("modeBtn").onclick=function(){ S.mode = S.mode==="copilot"? "assisted":"copilot";
     if(S.mode==="assisted") toast("Assisted-Auto = risk-aware opt-in: platform ToS forbid automated engagement; caps+cooldown required before live.",null,true);
     log("mode.change","@"+S.agent,S.mode,"info"); renderStatus(); };
-  $("kill").onclick=function(){ S.killed=!S.killed; log("killswitch","@"+S.agent,S.killed?"engaged":"released",S.killed?"rejected":"info"); renderStatus(); };
+  $("kill").onclick=function(){ S.killed=!S.killed; log("killswitch","@"+S.agent,S.killed?"engaged":"released",S.killed?"rejected":"info"); renderStatus();
+    var p={agents:{}}; p.agents[S.agent]={killed:S.killed};
+    fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!(j.changed||[]).length){ toast("kill NOT persisted server-side (local only)",null,true); } }).catch(function(){ toast("kill NOT persisted server-side (local only)",null,true); }); };
   $("expMd").onclick=exportMd; $("expCsv").onclick=exportCsv;
   $("expAudit").onclick=function(){ download("audit-"+S.agent+".md","# Audit @"+S.agent+"\n\n"+S.audit.map(function(a){return "- "+a.ts+" "+a.action+" "+a.target+" ["+a.status+"] "+a.reason;}).join("\n"),"text/markdown"); };
   $("saveView").onclick=function(){ var name=prompt("View name:"); if(!name) return; S.views.push({name:name,crit:S.crit,filter:S.filter,search:S.search}); lsSet("sf_views_"+S.agent,S.views); boot(); toast("View saved: "+name); };
@@ -920,6 +926,11 @@ function renderRoleUI(){
   $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
   el.innerHTML=(ROLE_UI.modules||[]).filter(function(m){return !(m.config&&m.config.rail);}).map(renderRoleModule).join("");
 }
+window.log = (function(orig){ return function(){ var r=orig.apply(this,arguments);
+  try{ var a=arguments;
+    fetch("/api/work/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,action:String(a[0]||""),target:String(a[1]||""),reason:String(a[2]||""),status:String(a[3]||"info")})}).catch(function(){});
+  }catch(e){}
+  return r; }; })(window.log);
 bind(); probeServer();
 </script>
 </body>

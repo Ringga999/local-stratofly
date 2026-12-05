@@ -28,7 +28,7 @@ APP_HTML = HERE / "app.html"
 DEFAULT_PORT = 8765
 BRAIN_NAMES = ["WORKHORSE", "SPECIALIST", "LIFELINE"]
 ROLE_NAMES = role_registry.role_names()
-ALLOWED_AGENT = {"enabled", "autonomous", "cadence_hours", "brain", "division", "role"}
+ALLOWED_AGENT = {"enabled", "autonomous", "cadence_hours", "brain", "division", "role", "killed"}
 
 _MOCK_STOP = threading.Event()
 _MOCK_STOP.set()
@@ -84,6 +84,7 @@ def _state():
             "cadence_hours": a.get("cadence_hours", 6),
             "autonomous": bool(a.get("autonomous", True)),
             "enabled": bool(a.get("enabled", True)),
+            "killed": bool(a.get("killed", False)),
             "state": state,
             "action": lv.get("action", "-"),
             "target": lv.get("target", "-"),
@@ -176,7 +177,7 @@ def _apply_patch(patch):
                     continue
                 if f == "role" and v not in ROLE_NAMES:
                     continue
-                if f in ("enabled", "autonomous") and not isinstance(v, bool):
+                if f in ("enabled", "autonomous", "killed") and not isinstance(v, bool):
                     continue
                 if f == "division" and not isinstance(v, str):
                     continue
@@ -602,6 +603,9 @@ class Handler(BaseHTTPRequestHandler):
                             k, v = kv.split("=", 1); q[k] = urllib.parse.unquote_plus(v)
                 r = p.split("/api/growth/")[1].split("?")[0]
                 if r == "dryrun":
+                    ag = q.get("agent", "")
+                    if ag and bool((settings.load().get("agents") or {}).get(ag, {}).get("killed")):
+                        self._send_json({"ok": False, "error": "kill-switch active for this agent (server-persisted)"}, 403); return
                     errs = _validate_growth(q)
                     if errs:
                         self._send_json({"ok": False, "errors": errs}, 400); return
@@ -691,6 +695,18 @@ class Handler(BaseHTTPRequestHandler):
                 elif r == "badge": self._send_json({"ok": True, "data": ccd_adapter.badge(b.get("card_json") or {}, b.get("owner", ""), b.get("token_id", ""), b.get("agent_uri", ""), b.get("card_hash", ""), bool(b.get("local")))})
                 elif r == "pin": self._send_json(ccd_adapter.pin(b.get("token_id", ""), b.get("card_hash", ""), b.get("sender", ""), b.get("agent_uri", "")))
                 else: self._send_json({"error": "not found"}, 404)
+            elif p == "/api/work/audit":
+                ag = (b.get("agent") or "").strip()[:64]
+                act = (b.get("action") or "").strip()[:64]
+                tg = (b.get("target") or "").strip()[:120]
+                rs = (b.get("reason") or "").strip()[:200]
+                st = (b.get("status") or "info").strip()[:16]
+                if not ag or not act:
+                    self._send_json({"ok": False, "error": "missing agent or action"}, 400); return
+                if st not in ("info", "approved", "rejected", "review", "pending"):
+                    st = "info"
+                memory.log_event(ag, "audit", act, tg, rs + " [" + st + "]", -1)
+                self._send_json({"ok": True})
             elif p == "/api/work/settings":
                 ag = (b.get("agent") or "").strip()
                 if not ag:
