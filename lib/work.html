@@ -427,9 +427,14 @@ function renderStatus(){
 var TABS=[["growth","Ledger"],["mgmt","Management"],["queue","Approve"],["audit","Audit"],["settings","Settings"],["generic","Prompt"]];
 function tabsForRole(){
   if(ROLE_UI && ROLE_UI.modules){
-    var base=[["roleui",(ROLE_UI.role||S.role)+" gate"]];
+    var base=[];
+    var cat0=(S.catalog||{})[S.role]||{}; var cm0=cat0.modules||[];
+    if(cm0.indexOf("growth")>=0) base.push(["growth","Ledger"]);
+    if(cm0.indexOf("mgmt")>=0) base.push(["mgmt","Management"]);
+    if((ROLE_UI.modules||[]).length) base.push(["roleui",(ROLE_UI.role||S.role)+" gate"]);
     (ROLE_UI.modules||[]).forEach(function(m){ if(m.config&&m.config.rail) base.push(["mod:"+m.type,(m.config.title||m.type)]); });
     base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"]);
+    if(cm0.indexOf("growth")>=0) base.push(["queue","Approve"]);
     return base.concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";}));
   }
   var m=modsFor(S.role);
@@ -505,7 +510,7 @@ function serverCheck(){
 function askEngine(prompt,cb){
   if(!S.srv){ cb(null); return; }
   fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:prompt,agent_id:S.agent})})
-    .then(function(r){return r.json();}).then(function(j){ cb(j.answer||null); }).catch(function(){ cb(null); });
+    .then(function(r){return r.json();}).then(function(j){ cb(j.answer||null, j.error||""); }).catch(function(){ cb(null,"network error"); });
 }
 function localDraft(kind,brief,tone){
   var t={warm:["Hey friends!","a behind-the-scenes story","let's talk in the comments"],technical:["Specs & process","internal test data","technical thread below"],playful:["Plot twist:","we accidentally built this","best comment wins a prize"],formal:["Dear all,","a production summary","documentation linked"]}[tone]||["Hello!","process story","link in bio"];
@@ -572,6 +577,7 @@ function saveSettings(){
 }
 function boot(){
   var qp=new URLSearchParams(location.search).get("role");
+  S.chat=null; S.pendingFiles=[];
   S.preview = !!(qp && (S.catalog||{})[qp]);
   if(S.preview) S.role=qp;
   var known=null; S.agents.forEach(function(a){ if(String(a.id).toLowerCase()===String(S.agent).toLowerCase()) known=a; });
@@ -824,13 +830,13 @@ $("roleuiList").addEventListener("click",function(e){
     var to=setTimeout(function(){ if(done)return; done=true;
       think.pending=false; think.text="(no response within 45s; engine silent — honest timeout)";
       lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.timeout",S.agent,"45s","review"); },45000);
-    askEngine((ctx?ctx+"\n\n":"")+txt,function(ans){ if(done)return; done=true; clearTimeout(to);
-      think.pending=false; think.who=ans?"@"+S.agent:"local (no key)";
-      think.text=ans||"Engine/key unavailable; no fabricated answer.";
+    askEngine((ctx?ctx+"\n\n":"")+txt,function(ans,err){ if(done)return; done=true; clearTimeout(to);
+      think.pending=false; think.who=ans?"@"+S.agent:"no answer";
+      think.text=ans||("No answer from engine: "+(err||"empty response (check NVIDIA key / provider quota)")+". No fabricated answer.");
       lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat");
       log("chat.reply",S.agent,ans?"engine answer":"local honest fallback",ans?"approved":"review"); });
     return; }
-  if(e.target.id==="chatClear"){ var old=S.chat||[]; S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,old.length+" messages cleared","info"); renderExtra("chat");
+  if(e.target.id==="chatClear"){ if(!confirm("Clear this thread? You can still undo from the toast.")){ return; } var old=S.chat||[]; S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,old.length+" messages cleared","info"); renderExtra("chat");
     toast("Thread cleared ("+old.length+")", function(){ S.chat=old; lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.clear.undo",S.agent,old.length+" messages restored","approved"); }); return; }
   if(e.target.id==="attachBtn"){ $("chatFile").click(); return; }
 });

@@ -21,10 +21,14 @@ def ask(prompt, agent_id="scout"):
         user=prompt,
         agent_id=agent_id,
         temperature=0.6,
-        max_tokens=1024,
+        max_tokens=2048,
     )
     try:
         memory.log_event(agent_id, "working", "ask", "-", prompt[:48], -1)
+    except Exception:
+        pass
+    try:
+        memory.log_event(agent_id, "working", "ask.reply", "-", (ans or "")[:48], -1)
     except Exception:
         pass
     return ans or ""

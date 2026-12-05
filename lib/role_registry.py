@@ -65,6 +65,26 @@ def system_prompt(agent_id, extra=""):
                 tag = " (anchored on-chain)" if (e.get("state") or "") == "chain" else ""
                 lines.append("- [" + str(e.get("state") or "") + "] " + str(e.get("action") or "") + ": " + str(e.get("bubble") or "") + tag)
             base = base + "\n\nRECENT MEMORY (local log):\n" + "\n".join(lines)
+    selfb = []
+    if d:
+        if d.get("description"):
+            selfb.append("MISSION: " + str(d["description"]))
+        caps = d.get("capabilities") or []
+        if caps:
+            selfb.append("CAPABILITIES: " + ", ".join(str(c) for c in caps))
+        mods = d.get("modules") or []
+        if mods:
+            selfb.append("WORKBENCH MODULES: " + ", ".join(str(m) for m in mods))
+        pv = d.get("privileges") or {}
+        if pv:
+            allowed = [k for k, v in pv.items() if v]
+            denied = [k for k, v in pv.items() if not v]
+            selfb.append("ALLOWED: " + (", ".join(allowed) or "none"))
+            selfb.append("DENIED (must refuse explicitly and offer the draft/approval path instead): " + (", ".join(denied) or "none"))
+        if d.get("agency_ref"):
+            selfb.append("VOICE REFERENCE: " + str(d["agency_ref"]))
+    if selfb:
+        base = base + "\n\nSELF-KNOWLEDGE (who you are):\n" + "\n".join(selfb)
     packs = plugin_manager.packs_for(agent_id)
     if packs:
         base = base + "\n\nENABLED SKILL PACKS:\n" + packs
