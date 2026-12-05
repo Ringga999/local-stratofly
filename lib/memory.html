@@ -27,6 +27,12 @@ td{padding:5px 8px;border-bottom:1px solid var(--line)}
 .ccd-summary .chip{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
 .ccd-summary .chip.ok{color:var(--green);border-color:var(--green)}
 iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-radius:8px;background:var(--card2);margin-top:10px}
+*{scrollbar-width:thin;scrollbar-color:var(--line) var(--bg)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+#ckCcdHist div{padding:2px 0;border-bottom:1px dashed var(--line)}
+#ckCcdChips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style></head><body>
 <header><button class="btn" onclick="location.href='/'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
 <div class="tabs" id="tabs"><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
@@ -47,6 +53,14 @@ iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-rad
    <iframe id="ccdFrame" class="ccd-frame" src="about:blank" data-src="/ccd" title="Concordium C1"></iframe>
    <div class="mut" style="font-size:10px;margin-top:6px">If the wallet popup does not appear inside the iframe, use "Open full page" — browser extensions do not always inject into same-origin iframes.</div>
   </div>
+  <div class="card"><h2>Memory checkpoints · Concordium (token 1596 ledger)</h2>
+   <div class="mut">Local-first memory stays local. Each checkpoint anchors the agent's Merkle-root to Concordium token <b>1596</b> via hash-only <span class="mono">setAgentURI</span> (URI untouched; contract None = leave-unchanged, proven). Token <b>1595</b> remains the canonical identity. Sepolia proofs are unaffected.</div>
+   <div class="row" style="margin-top:10px"><select id="ckCcdAgent"></select><button class="btn btn-primary" id="ckCcdRun">Anchor checkpoint (Concordium)</button><button class="btn" id="ckCcdVerify">Verify checkpoint</button><button class="btn" id="ckCcdOpen">Open last tx on CCDScan</button></div>
+   <div class="mut" id="ckCcdStatus" style="margin-top:8px">pick an agent</div>
+   <div id="ckCcdChips"></div>
+   <div class="mono" id="ckCcdLinks" style="margin-top:6px"></div>
+   <div style="margin-top:10px"><span class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.12em">Checkpoint ledger (this browser)</span><div id="ckCcdHist" style="margin-top:4px"></div></div>
+  </div>
  </div>
  <div id="paneSet" class="pane hidden">
   <div class="card"><h2>Chain settings (per need)</h2>
@@ -57,6 +71,7 @@ iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-rad
  </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="/static/concordium-web-sdk.js"></script>
 <script>
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -128,7 +143,7 @@ function loadMem(){return jget("/api/memory/status").then(function(m){MEM=m;
 }).catch(function(e){$("memStatus").textContent="status unavailable: "+e.message;});}
 function loadAgents(){return jget("/api/state").then(function(s){AGENTS=(s.agents||[]).map(function(a){return a.id;});
   var cur=$("ckAgent").value; $("ckAgent").innerHTML=AGENTS.map(function(a){return '<option>'+esc(a)+'</option>';}).join("");
-  if(cur&&AGENTS.indexOf(cur)>=0)$("ckAgent").value=cur; renderHist();});}
+  if(cur&&AGENTS.indexOf(cur)>=0)$("ckAgent").value=cur; renderHist(); fillCcdAgents();});}
 function renderHist(){Promise.all(AGENTS.map(function(a){return jget("/api/memory/checkpoint-status?agent="+encodeURIComponent(a)).catch(function(){return null;});})).then(function(rs){
   $("histBody").innerHTML=rs.map(function(st,i){if(!st)return "";
     var cp=st.checkpoint||{}; var stale=st.stale;
@@ -169,4 +184,81 @@ $("ckVerify").onclick=function(){var a=$("ckAgent").value;if(!a){toast("pick an 
   }).catch(function(e){$("ckStatus").textContent="verify error: "+e.message;});};
 loadMem().then(loadAgents);
 setInterval(function(){loadMem();},15000);
+/* ===== Opsi D-1b: Concordium checkpoint ledger (additive) ===== */
+var CCD_MODREF="0e57473715d1c2a364fa626b8783688db32b7fac9d0e2fc97043da91e1a7d3eb";
+var CCD_TOKEN_LEDGER="1596";
+var CCD_TX_LAST="";
+function ccdLedger(){ try{ return JSON.parse(localStorage.getItem("sf_ccd_checkpoint_ledger")||"{}"); }catch(e){ return {}; } }
+function ccdLedgerSave(l){ try{ localStorage.setItem("sf_ccd_checkpoint_ledger", JSON.stringify(l)); }catch(e){} }
+function b64buf(buf){ var u=new Uint8Array(buf); var s=""; for(var i=0;i<u.length;i+=8192){ s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); } return btoa(s); }
+function ensureCcdAccount(){ if(window.userCcdAccount) return Promise.resolve(window.userCcdAccount);
+  if(!window.concordium) return Promise.reject(new Error("Concordium wallet not injected in this page"));
+  return window.concordium.requestAccounts().then(function(a){ window.userCcdAccount=Array.isArray(a)?a[0]:a; return window.userCcdAccount; }); }
+function ccdRootLocal(agent){ return jget("/api/memory/checkpoint-status?agent="+encodeURIComponent(agent)).then(function(st){
+  return { root:(st.checkpoint&&st.checkpoint.root)||st.current.root, count:st.current.count }; }); }
+function fillCcdAgents(){ var sel=document.getElementById("ckCcdAgent"); if(!sel) return; var cur=sel.value;
+  sel.innerHTML=AGENTS.map(function(a){ return '<option>'+esc(a)+'</option>'; }).join("");
+  if(cur&&AGENTS.indexOf(cur)>=0) sel.value=cur; renderCcdLedger(); }
+function renderCcdLedger(){ var sel=document.getElementById("ckCcdAgent"); var el=document.getElementById("ckCcdHist"); if(!sel||!el) return;
+  var l=ccdLedger()[sel.value]||[];
+  el.innerHTML=l.slice(-6).reverse().map(function(e){ return '<div>'+new Date(e.ts*1000).toLocaleString()+' · root '+esc(String(e.root).slice(0,12))+'… · <a href="https://testnet.ccdscan.io/transactions/'+esc(e.tx)+'" target="_blank" rel="noopener">'+esc(String(e.tx).slice(0,10))+'…</a></div>'; }).join("")||'<span class="mut">no checkpoints yet for this agent</span>'; }
+function ccdChips(localRoot, chainRoot, match){ var el=document.getElementById("ckCcdChips"); if(!el) return;
+  el.innerHTML='<span class="chip">local root: '+esc(String(localRoot||"-").slice(0,12))+'…</span>'
+   +'<span class="chip">chain root: '+esc(String(chainRoot||"-").slice(0,12))+'…</span>'
+   +'<span class="chip'+(match===true?" ok":"")+'">'+(match===true?"MATCH=true":(match===false?"MATCH=false":"not verified"))+'</span>'; }
+function verifyCcd(agent){ var st=document.getElementById("ckCcdStatus");
+  return ensureCcdAccount().then(function(acc){ return Promise.all([ccdRootLocal(agent), jpost("/api/ccd/confirm",{owner:acc})]); })
+  .then(function(rs){ var lr=rs[0], r=rs[1]; var list=(r&&r.agents)||[]; var me=null;
+    for(var i=0;i<list.length;i++){ if(String(list[i].token_id)===CCD_TOKEN_LEDGER) me=list[i]; }
+    var chain=me?String(me.metadata_hash||"").replace(/^0x/,"").toLowerCase():"";
+    var local=String(lr.root||"").replace(/^0x/,"").toLowerCase();
+    var match=!!(chain&&local&&chain===local);
+    ccdChips(lr.root, me?me.metadata_hash:null, match);
+    st.innerHTML=(match?'<span class="badge ok">CHECKPOINT MATCH</span>':'<span class="badge bad">CHECKPOINT MISMATCH</span>')
+      +' · events '+lr.count+' · root '+esc(String(lr.root).slice(0,10))+'… · token '+CCD_TOKEN_LEDGER;
+    toast(match?"checkpoint verified on Concordium":"checkpoint MISMATCH", match?"ok":"err");
+    return match; })
+  .catch(function(e){ st.textContent="verify error: "+(e.message||e); toast("verify error","err"); }); }
+document.getElementById("ckCcdRun").onclick=function(){
+  var sel=document.getElementById("ckCcdAgent"); var a=sel?sel.value:""; var st=document.getElementById("ckCcdStatus");
+  if(!a){ toast("pick an agent","err"); return; }
+  if(!window.concordiumSDK){ st.textContent="SDK not loaded"; toast("SDK not loaded","err"); return; }
+  st.textContent="reading local root...";
+  ccdRootLocal(a).then(function(lr){
+    if(!lr.root){ st.textContent="no local checkpoint root for "+a; toast("no local root","err"); return; }
+    st.textContent="preparing hash-only pin to token "+CCD_TOKEN_LEDGER+"...";
+    return ensureCcdAccount().then(function(acc){ return jpost("/api/ccd/pin",{token_id:CCD_TOKEN_LEDGER, card_hash:String(lr.root).replace(/^0x/,""), sender:acc}); })
+    .then(function(r){ var d=(r&&r.data)||r||{};
+      if(d.text&&/error/i.test(d.text)){ st.textContent="pin prep error: "+d.text; toast(d.text,"err"); return; }
+      var params=d.parameter_json; var receive=d.receive_name||"CIS-8004.setAgentURI";
+      if(!params){ st.textContent="pin prep: no parameter_json"; return; }
+      var mh=params.metadata_hash; if(!mh||!mh.Some){ st.textContent="pin prep SAFETY: metadata_hash is None (builder ignored root) - abort, no signature requested"; toast("checkpoint aborted: metadata_hash None","err"); return; }
+      var S=window.concordiumSDK;
+      return ensureCcdAccount().then(function(acc){
+        var g=window.concordium.getGrpcClient();
+        return g.getModuleSource(S.ModuleReference.fromHexString(CCD_MODREF)); })
+      .then(function(vms){ return S.getEmbeddedModuleSchema(vms); })
+      .then(function(mod){
+        var cn=S.ContractName.fromString("CIS-8004"); var en=S.EntrypointName.fromString("setAgentURI");
+        S.serializeUpdateContractParameters(cn,en,params,mod.buffer,undefined,true);
+        var amt,adr; try{ amt=new S.CcdAmount(0n); }catch(e){ amt=S.CcdAmount.fromCcd(0); }
+        try{ adr=new S.ContractAddress(12802n,0n); }catch(e){ adr=S.ContractAddress.create(12802n,0n); }
+        var payload={amount:amt,contractAddress:adr,receiveName:S.ReceiveName.fromString(receive),maxContractExecutionEnergy:30000n};
+        st.textContent="dry-serialize OK -> requesting your signature (hash-only, token "+CCD_TOKEN_LEDGER+")...";
+        return window.concordium.sendTransaction(window.userCcdAccount, S.AccountTransactionType.Update, payload, params, b64buf(mod.buffer), undefined)
+        .then(function(tx){ CCD_TX_LAST=tx;
+          var l=ccdLedger(); l[a]=l[a]||[]; l[a].push({ts:Date.now()/1000, root:lr.root, tx:tx}); ccdLedgerSave(l);
+          st.textContent="checkpoint anchored: "+tx;
+          document.getElementById("ckCcdLinks").innerHTML='checkpoint tx: <a href="https://testnet.ccdscan.io/transactions/'+esc(tx)+'" target="_blank" rel="noopener">'+esc(String(tx).slice(0,14))+'…</a>';
+          toast("checkpoint anchored by your wallet","ok"); renderCcdLedger();
+          setTimeout(function(){ verifyCcd(a); }, 8000); })
+        .catch(function(e){ st.textContent="Tx rejected: "+(e.message||e); toast("tx rejected","err"); }); }); }); })
+  .catch(function(e){ st.textContent="checkpoint error: "+(e.message||e); toast("checkpoint error","err"); });
+};
+document.getElementById("ckCcdVerify").onclick=function(){ var sel=document.getElementById("ckCcdAgent"); if(!sel||!sel.value){ toast("pick an agent","err"); return; } verifyCcd(sel.value); };
+document.getElementById("ckCcdOpen").onclick=function(){ var sel=document.getElementById("ckCcdAgent");
+  var tx=CCD_TX_LAST; if(!tx&&sel){ var l=ccdLedger()[sel.value]||[]; if(l.length) tx=l[l.length-1].tx; }
+  if(!tx){ toast("no checkpoint tx yet","err"); return; }
+  window.open("https://testnet.ccdscan.io/transactions/"+tx,"_blank","noopener"); };
+document.getElementById("ckCcdAgent").onchange=function(){ renderCcdLedger(); ccdChips(null,null,null); document.getElementById("ckCcdStatus").textContent="pick an action"; };
 </script></body></html>

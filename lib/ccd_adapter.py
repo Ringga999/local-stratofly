@@ -115,7 +115,7 @@ def badge(card_json, owner, token_id, agent_uri="", card_hash="", local=False):
              "source": "local-fallback: MCP config missing agent_uri; hash = on-chain register hash"}
     return r
 def pin(token_id, card_hash, sender, agent_uri=""):
-    args = {"token_id": token_id, "card_hash": card_hash, "sender": sender, "owner_account": sender}
+    args = {"token_id": token_id, "card_hash": card_hash, "metadata_hash": card_hash, "metadata_hash_hex": card_hash, "sender": sender, "owner_account": sender}
     if agent_uri:
         args["agent_uri"] = agent_uri
     return mcp("build_set_agent_uri", args)
