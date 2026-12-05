@@ -596,7 +596,7 @@ function boot(){
   switchView(tabs.some(function(t){return t[0]===S.view;})? S.view : tabs[0][0]);
 }
 function bind(){
-  $("agentSel").onchange=function(){ S.agent=this.value; var me=S.agents.filter(function(a){return a.id===S.agent;})[0]; S.role=me?me.role:"Operator"; S.sel={}; S.inspect=null; boot(); };
+  $("agentSel").onchange=function(){ S.agent=this.value; var me=S.agents.filter(function(a){return a.id===S.agent;})[0]; S.role=me?me.role:"Operator"; S.sel={}; S.inspect=null; S.preview=false; try{ history.replaceState(null,"",location.pathname+"?agent="+encodeURIComponent(S.agent)); }catch(e){} boot(); };
   $("qMinus").onclick=function(){ $("quota").value=Math.max(0,(parseInt($("quota").value,10)||0)-1); syncCrit(); };
   $("qPlus").onclick=function(){ $("quota").value=(parseInt($("quota").value,10)||0)+1; syncCrit(); };
   $("quota").oninput=syncCrit; $("vis").onchange=syncCrit; $("ratio").onchange=syncCrit;
