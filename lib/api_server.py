@@ -220,11 +220,25 @@ def _remove_agent(body):
     d = settings.load()
     aid = (body.get("id") or "").strip()
     if aid in d.get("agents", {}):
-        del d["agents"][aid]
+        d.setdefault("agents_archive", {})[aid] = d["agents"].pop(aid)
         settings.save(d)
         chain_relay.anchor_memory_async(aid, "agent_removed:" + aid)
-        return {"ok": True, "msg": "removed " + aid}
+        return {"ok": True, "msg": "removed " + aid + " (archived; restore available)"}
     return {"ok": False, "msg": "no such agent"}
+
+def _restore_agent(body):
+    d = settings.load()
+    aid = (body.get("id") or "").strip()
+    arc = (d.get("agents_archive") or {}).get(aid)
+    if not arc:
+        return {"ok": False, "msg": "no archived agent"}
+    if aid in (d.get("agents") or {}):
+        return {"ok": False, "msg": "id already exists"}
+    d.setdefault("agents", {})[aid] = arc
+    del d["agents_archive"][aid]
+    settings.save(d)
+    chain_relay.anchor_memory_async(aid, "agent_restored:" + aid)
+    return {"ok": True, "msg": "restored " + aid}
 
 def _onboard(body):
     key = (body.get("key") or "").strip()
@@ -647,6 +661,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(_add_agent(b))
             elif p == "/api/agent/remove":
                 self._send_json(_remove_agent(b))
+            elif p == "/api/agent/restore":
+                self._send_json(_restore_agent(b))
             elif p == "/api/onboard":
                 self._send_json(_onboard(b))
             elif p == "/api/solve":

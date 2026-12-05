@@ -318,7 +318,9 @@ async function act(a,id,btn){try{
  if(a==="mock-toggle"){var on=btn.textContent.indexOf("ON")>=0;var r=await jpost(on?"/api/mock/stop":"/api/mock/start",{});toast(r.msg||(on?"mock stopped":"mock running"),"ok");btn.textContent="Mock: "+(on?"OFF":"ON");return;}
  if(a==="onboard"){var key=$("apiKey").value.trim();if(!key){toast("paste a key first","err");return;}var r=await jpost("/api/onboard",{key:key});toast(r.msg||"saved",r.ok?"ok":"err");if(r.ok){$("apiKey").value="";loadEnv();}return;}
  if(a==="toggle-auto"||a==="toggle-en"){var f=a==="toggle-auto"?"autonomous":"enabled";var cur=null;for(var i=0;i<STATE.agents.length;i++){if(STATE.agents[i].id===id){cur=STATE.agents[i];break;}}if(!cur)return;var p={agents:{}};p.agents[id]={};p.agents[id][f]=!cur[f];var r=await jpost("/api/settings",p);toast("saved: "+(r.changed||[]).join(", "),"ok");await loadState();return;}
- if(a==="rm-agent"){if(!confirm("remove agent "+id+"?"))return;var r=await jpost("/api/agent/remove",{id:id});toast(r.msg||"removed",r.ok?"ok":"err");await loadSettings();await loadState();$("agentModal").classList.remove("show");return;}
+ if(a==="rm-agent"){if(!confirm("remove agent "+id+"?"))return;var r=await jpost("/api/agent/remove",{id:id});toast(r.msg||"removed",r.ok?"ok":"err");
+   if(r.ok){ if(confirm("Agent '"+id+"' removed (archived). Restore it now (undo)?")){ var rr=await jpost("/api/agent/restore",{id:id}); toast(rr.ok?"agent restored":(rr.msg||"restore failed"),rr.ok?"ok":"err"); } }
+   await loadSettings();await loadState();$("agentModal").classList.remove("show");return;}
  if(a==="rm-repo"){var rs=CFG.repos.filter(function(x){return x!==id;});var r=await jpost("/api/settings",{repos:rs});toast("repos updated","ok");await loadSettings();return;}
 }catch(e){toast("error: "+e.message,"err");}}
 document.addEventListener("click",function(ev){var b=ev.target.closest("[data-act]");if(!b)return;act(b.getAttribute("data-act"),b.getAttribute("data-id"),b);});

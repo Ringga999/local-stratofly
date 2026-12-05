@@ -830,7 +830,8 @@ $("roleuiList").addEventListener("click",function(e){
       lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat");
       log("chat.reply",S.agent,ans?"engine answer":"local honest fallback",ans?"approved":"review"); });
     return; }
-  if(e.target.id==="chatClear"){ S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,"thread cleared","info"); renderExtra("chat"); return; }
+  if(e.target.id==="chatClear"){ var old=S.chat||[]; S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,old.length+" messages cleared","info"); renderExtra("chat");
+    toast("Thread cleared ("+old.length+")", function(){ S.chat=old; lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.clear.undo",S.agent,old.length+" messages restored","approved"); }); return; }
   if(e.target.id==="attachBtn"){ $("chatFile").click(); return; }
 });
 $("roleuiList").addEventListener("change",function(e){
