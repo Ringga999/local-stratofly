@@ -12,9 +12,9 @@
     "tone-selector",
     "approval-queue"
   ],
-  "privileges": [
-    "draft-only"
-  ],
+  "privileges": {
+    "draft-only": true
+  },
   "modules": [
     "platform_selector",
     "tone_selector",

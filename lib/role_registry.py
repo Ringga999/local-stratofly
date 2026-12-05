@@ -48,7 +48,10 @@ def system_prompt(agent_id, extra=""):
         if extra:
             base = base + "\n" + extra
     else:
-        base = persona.system_prompt(agent_id, extra=extra)
+        try:
+            base = persona.system_prompt(agent_id, extra=extra)
+        except Exception:
+            base = "You are " + str(role) + ". Draft-first; human final authority; seeds are examples (simulate)." + (("\n" + extra) if extra else "")
     k = 5
     try:
         k = int(settings.load().get("memory_recall_k", 5))
@@ -75,12 +78,15 @@ def system_prompt(agent_id, extra=""):
         mods = d.get("modules") or []
         if mods:
             selfb.append("WORKBENCH MODULES: " + ", ".join(str(m) for m in mods))
-        pv = d.get("privileges") or {}
-        if pv:
+        pv = d.get("privileges")
+        if isinstance(pv, dict) and pv:
             allowed = [k for k, v in pv.items() if v]
             denied = [k for k, v in pv.items() if not v]
             selfb.append("ALLOWED: " + (", ".join(allowed) or "none"))
             selfb.append("DENIED (must refuse explicitly and offer the draft/approval path instead): " + (", ".join(denied) or "none"))
+        elif isinstance(pv, list) and pv:
+            selfb.append("ALLOWED: " + ", ".join(str(x) for x in pv))
+            selfb.append("DENIED: anything not listed above (must refuse explicitly and offer the draft/approval path instead)")
         if d.get("agency_ref"):
             selfb.append("VOICE REFERENCE: " + str(d["agency_ref"]))
     if selfb:
