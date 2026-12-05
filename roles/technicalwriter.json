@@ -1,0 +1,31 @@
+{
+  "name": "TechnicalWriter",
+  "label": "TechnicalWriter",
+  "division": "Content",
+  "family": "Content",
+  "modules": [
+    "editor",
+    "checklist",
+    "table"
+  ],
+  "persona": "Brand-aware, draft-first; nothing publishes without approval.",
+  "system_prompt": "You are TechnicalWriter. Brand-aware, draft-first; nothing publishes without approval.",
+  "capabilities": [
+    "Doc",
+    "Clarity gate",
+    "Structure"
+  ],
+  "tools": [
+    "/api/ask"
+  ],
+  "privileges": {
+    "read": true,
+    "draft": true,
+    "publish": false
+  },
+  "preferred_kinds": [
+    "analysis"
+  ],
+  "agency_ref": "engineering-codebase-onboarding-engineer",
+  "description": "Docs/manuals with clarity gate; structure table. Seeds are examples (simulate); humans execute."
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Dispatcher",
+  "label": "Dispatcher",
+  "division": "Operations",
+  "family": "Operations",
+  "modules": [
+    "board",
+    "table",
+    "checklist",
+    "audit_log"
+  ],
+  "persona": "Reliable, consistent; alerts before things break.",
+  "system_prompt": "You are Dispatcher. Reliable, consistent; alerts before things break.",
+  "capabilities": [
+    "Routing queue",
+    "Agent load",
+    "Routing rules",
+    "Routing trail"
+  ],
+  "tools": [
+    "/api/ask"
+  ],
+  "privileges": {
+    "read": true,
+    "run_routine": true,
+    "modify": false
+  },
+  "preferred_kinds": [
+    "analysis"
+  ],
+  "agency_ref": "specialized-workflow-architect",
+  "description": "Routes incoming work to best-fit agent by load and skill; never executes itself. Seeds are examples (simulate); humans execute."
+}

@@ -570,6 +570,9 @@ function saveSettings(){
     .catch(function(e){ log("settings.save","@"+S.agent,"server reject: "+e.message,"rejected"); toast("Server refused: "+e.message,null,true); });
 }
 function boot(){
+  var qp=new URLSearchParams(location.search).get("role");
+  S.preview = !!(qp && (S.catalog||{})[qp]);
+  if(S.preview) S.role=qp;
   var known=null; S.agents.forEach(function(a){ if(String(a.id).toLowerCase()===String(S.agent).toLowerCase()) known=a; });
   if(!known){
     var byRole=null; S.agents.forEach(function(a){ if(!byRole && String(a.role||"").toLowerCase()===String(S.role).toLowerCase() && hasImpl(a.role)) byRole=a; });
@@ -579,8 +582,8 @@ function boot(){
       log("agent.fallback","@"+S.agent,"-> "+known.id,"review"); S.agent=known.id; S.role=known.role||S.role; }
   }
   $("agentSel").innerHTML = S.agents.map(function(a){ return '<option value="'+esc(a.id)+'" '+(a.id===S.agent?"selected":"")+'>'+esc(a.id)+'</option>'; }).join("");
-  $("roleBadge").textContent = S.role;
-  $("whoName").textContent = "@"+S.agent; $("whoRole").textContent = S.role;
+  $("roleBadge").textContent = S.role + (S.preview?" · preview":"");
+  $("whoName").textContent = "@"+S.agent; $("whoRole").textContent = S.role + (((S.catalog||{})[S.role]||{}).description ? " · " + String(((S.catalog||{})[S.role]||{}).description).split(";")[0] : "");
   if(!S.rows.length) seedRows();
   S.views = lsGet("sf_views_"+S.agent,[]);
   $("views").innerHTML = '<option value="">— saved —</option>'+S.views.map(function(v,i){return '<option value="'+i+'">'+esc(v.name)+'</option>';}).join("");
@@ -722,6 +725,22 @@ function bind(){
   });
   setInterval(function(){ $("stClock").textContent=new Date().toLocaleTimeString("en-GB",{hour12:false}); },1000);
 }
+var TYPE_DESC={
+ form:"Input form: fill fields, generate a preview (simulate).",
+ editor:"Text workspace: edit left, live preview right.",
+ table:"Structured rows: sort/scan status at a glance.",
+ checklist:"Gate checkboxes: toggle to record done/open in audit.",
+ cards:"Metric tiles: headline numbers for quick health reads.",
+ board:"Job queue: run per item, watch idle/running/done/fail.",
+ timeline:"Ordered events: who handed what to whom, when.",
+ chart:"ASCII chart with window slider: shape of the series.",
+ feed:"Event stream: acknowledge items to mark them seen.",
+ diff:"Code diff: unified/split, additions green, removals red.",
+ approval_queue:"Human gate: approve/revise/reject; undo available.",
+ revision_queue:"Revision loop: send back until proof is sufficient.",
+ rubric_card:"Scoring sliders: grade against explicit criteria.",
+ audit_log:"Immutable trail: every decision with reason and time."
+};
 function renderExtra(v){
   try{ renderExtraInner(v); }catch(err){
     var el=$("roleuiList");
@@ -747,7 +766,7 @@ function renderExtraInner(v){
   if(v==="guide"){
     var e=(S.catalog||{})[S.role]||{};
     $("roleuiTitle").textContent="Guide · "+S.role;
-    var mods=(ROLE_UI&&ROLE_UI.modules||[]).map(function(m){return "- "+(m.config&&m.config.title||m.type);}).join("\n");
+    var mods=(ROLE_UI&&ROLE_UI.modules||[]).map(function(m){return "- "+(m.config&&m.config.title||m.type)+" — "+(TYPE_DESC[m.type]||"module");}).join("\n");
     var priv=e.privileges?Object.keys(e.privileges).filter(function(k){return e.privileges[k];}).join(", "):"—";
     el.innerHTML='<div class="row" style="display:block"><b class="micro">Purpose</b><p style="margin:4px 0">'+esc(e.description||e.persona||"Role guide pending.")+'</p>'
       +((ROLE_UI&&ROLE_UI.guide)?'<b class="micro">Notes</b><pre>'+esc(ROLE_UI.guide)+'</pre>':'')
