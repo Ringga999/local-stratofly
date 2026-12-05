@@ -528,8 +528,8 @@ function download(name,text,mime){
 function exportMd(){
   var s={follow:0,review:0,skip:0}; S.computed.forEach(function(r){s[r.decision]++;});
   var vis=visible();
-  var pad=function(t,n){ t=String(t); while(t.length<n) t+=" "; return t.slice(0,n); };
-  var W=[22,10,10,7,7,8,10];
+  var pad=function(t,n){ t=String(t); while(t.length<n) t+=" "; return t; };
+  var W=[32,10,10,7,7,8,10];
   var head=pad("handle",W[0])+pad("followers",W[1])+pad("following",W[2])+pad("mutual",W[3])+pad("active",W[4])+pad("visib",W[5])+"decision   reason";
   var sep=""; for(var i=0;i<head.length;i++) sep+="-";
   var body=vis.map(function(r){ return pad("@"+r.handle,W[0])+pad(fmt(r.followers),W[1])+pad(fmt(r.following),W[2])+pad(fmt(r.mutual),W[3])+pad(r.active_days==null?"-":r.active_days+"h",W[4])+pad(r.visibility||"-",W[5])+pad(r.decision,W[6])+r.reason; }).join("\n");
@@ -545,7 +545,8 @@ function exportMd(){
   download("workbench-"+S.agent+".md",md,"text/markdown"); log("export.md","@"+S.agent,vis.length+" rows","approved");
 }
 function exportCsv(){
-  var rows=visible().map(function(r){ return [r.handle,r.followers,r.following,r.mutual,r.active_days,r.visibility,r.decision,'"'+r.reason.replace(/"/g,'""')+'"'].join(","); });
+  var csvCell=function(v){ var s=String(v==null?"":v); if(/^[=+\-@]/.test(s)) s="'"+s; return s; };
+  var rows=visible().map(function(r){ return [csvCell(r.handle),r.followers,r.following,r.mutual,r.active_days,csvCell(r.visibility),csvCell(r.decision),'"'+csvCell(r.reason).replace(/"/g,'""')+'"'].join(","); });
   var csv="\ufeff"+"handle,followers,following,mutual,active_days,visibility,decision,reason\r\n"+rows.join("\r\n")+"\r\n";
   download("workbench-"+S.agent+".csv",csv,"text/csv"); log("export.csv","@"+S.agent,rows.length+" rows","approved");
 }
@@ -767,11 +768,12 @@ function renderExtraInner(v){
     var e=(S.catalog||{})[S.role]||{};
     $("roleuiTitle").textContent="Guide · "+S.role;
     var mods=(ROLE_UI&&ROLE_UI.modules||[]).map(function(m){return "- "+(m.config&&m.config.title||m.type)+" — "+(TYPE_DESC[m.type]||"module");}).join("\n");
-    var priv=e.privileges?Object.keys(e.privileges).filter(function(k){return e.privileges[k];}).join(", "):"—";
+    var priv=e.privileges?Object.keys(e.privileges).map(function(k){return (e.privileges[k]?"✓ ":"✗ ")+k;}).join(", "):"—";
     el.innerHTML='<div class="row" style="display:block"><b class="micro">Purpose</b><p style="margin:4px 0">'+esc(e.description||e.persona||"Role guide pending.")+'</p>'
       +((ROLE_UI&&ROLE_UI.guide)?'<b class="micro">Notes</b><pre>'+esc(ROLE_UI.guide)+'</pre>':'')
       +'<b class="micro">Your tools here</b><pre>'+esc(mods||"—")+'</pre>'
       +'<b class="micro">Privileges (mirror, never exceed)</b><pre>'+esc(priv)+'</pre>'
+      +'<b class="micro">Reference</b><pre>'+esc((ROLE_UI&&ROLE_UI.agency_ref)||e.agency_ref||"—")+' (ground: '+esc((ROLE_UI&&ROLE_UI.ground)||"?")+')</pre>'
       +'<b class="micro">3-step flow</b><pre>1. fill inputs / attach references\n2. generate preview or run (simulated)\n3. approve in queue — humans execute</pre></div>';
     return;
   }
@@ -860,6 +862,11 @@ function loadRoleUI(role){
     .catch(function(){ ROLE_UI=null; });
 }
 function renderRoleModule(m){
+  var h=renderRoleModuleInner(m);
+  if(m.seed && m.seed.length){ return '<div class="row" style="margin:0 0 6px"><span class="chip warn">SIMULATED SEED — humans execute</span></div>'+h; }
+  return h;
+}
+function renderRoleModuleInner(m){
   var t=m.type, c=m.config||{}, seed=m.seed||[];
   if(t==="approval_queue"||t==="revision_queue"){
     return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){
