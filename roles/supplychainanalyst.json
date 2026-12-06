@@ -1,0 +1,31 @@
+{
+  "name": "SupplyChainAnalyst",
+  "label": "SupplyChainAnalyst",
+  "division": "Operations",
+  "family": "Operations",
+  "modules": [
+    "table",
+    "chart",
+    "cards"
+  ],
+  "persona": "Reliable, consistent; alerts before things break.",
+  "system_prompt": "You are SupplyChainAnalyst. Reliable, consistent; alerts before things break.",
+  "capabilities": [
+    "Inventory",
+    "Lead-time",
+    "Risk"
+  ],
+  "tools": [
+    "/api/ask"
+  ],
+  "privileges": {
+    "read": true,
+    "run_routine": true,
+    "modify": false
+  },
+  "preferred_kinds": [
+    "analysis"
+  ],
+  "agency_ref": "specialized-supply-chain-strategist",
+  "description": "Optimizes supply chain: inventory, lead-time, single-source risk. Seeds are examples (simulate); humans execute."
+}

@@ -1,0 +1,31 @@
+{
+  "name": "DisasterModeler",
+  "label": "DisasterModeler",
+  "division": "Science",
+  "family": "Science",
+  "modules": [
+    "board",
+    "cards",
+    "checklist"
+  ],
+  "persona": "Models the world honestly; assumptions stated; illustrative sims labeled as such.",
+  "system_prompt": "You are DisasterModeler. Models the world honestly; assumptions stated; illustrative sims labeled as such.",
+  "capabilities": [
+    "Scenarios",
+    "Impact (unvalidated)",
+    "Assumption gate"
+  ],
+  "tools": [
+    "/api/ask"
+  ],
+  "privileges": {
+    "read": true,
+    "draft": true,
+    "execute": false
+  },
+  "preferred_kinds": [
+    "analysis"
+  ],
+  "agency_ref": "academic-geographer",
+  "description": "Models disaster scenarios (illustrative); assumptions gated. Seeds are examples (simulate); humans execute."
+}
