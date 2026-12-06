@@ -433,7 +433,7 @@ function tabsForRole(){
     if(cm0.indexOf("mgmt")>=0) base.push(["mgmt","Management"]);
     if((ROLE_UI.modules||[]).length) base.push(["roleui",(ROLE_UI.role||S.role)+" gate"]);
     (ROLE_UI.modules||[]).forEach(function(m){ if(m.config&&m.config.rail) base.push(["mod:"+m.type,(m.config.title||m.type)]); });
-    base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"]);
+    base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"],["flow","Flow"]);
     if(cm0.indexOf("growth")>=0) base.push(["queue","Approve"]);
     return base.concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";}));
   }
@@ -445,18 +445,47 @@ function tabsForRole(){
     if(t[0]==="growth") return g;
     if(t[0]==="mgmt") return mg;
     return true;
-  });
+  }).concat([["flow","Flow"]]);
 }
+function setFlowDiv(v){ S.flowDiv=v; try{ localStorage.setItem("sf_flow_div",v); }catch(e){} S.flowState=null; renderExtra("flow"); }
+function renderFlow(){
+  if(!S.flowState){ jget("/api/state").then(function(st){ S.flowState=st; return jget("/api/activity?limit=200"); }).then(function(ac){ S.flowEv=(ac&&ac.events)||[]; renderExtra("flow"); }).catch(function(){ S.flowState={agents:[]}; S.flowEv=[]; renderExtra("flow"); }); return '<div class="blk mut">loading flow…</div>'; }
+  var ags=(S.flowState.agents||[]); var divs={}; ags.forEach(function(a){ divs[a.division||"General"]=1; });
+  var div=S.flowDiv||lsGet("sf_flow_div","")||ags.map(function(a){return a.division||"General";})[0]||"General";
+  var mem=ags.filter(function(a){ return (a.division||"General")===div; });
+  var ids={}; mem.forEach(function(a){ ids[a.id]=1; });
+  var evs=(S.flowEv||[]).filter(function(e){ return ids[e.agent]||ids[e.target]; });
+  var edges=evs.filter(function(e){ return e.action==="dispatch"||e.action==="sub_task"; }).slice(0,12).map(function(e){ return {ts:e.ts||"",t:(e.action==="dispatch"? (e.agent+" → "+e.target) : (e.target+" → "+e.agent))+" · "+(e.bubble||""),s:"info"}; });
+  var working=mem.filter(function(a){ return (a.state||"")==="working"; }).length;
+  var mods=[
+    {type:"cards",config:{title:"Division health (live)",live:true},seed:[{t:"agents",v:mem.length},{t:"working",v:working},{t:"idle",v:mem.length-working}]},
+    {type:"timeline",config:{title:"Handoffs (live)",live:true},seed:edges.length?edges:[{ts:"-",t:"no handoffs yet in this division",s:"info"}]},
+    {type:"feed",config:{title:"Division events (live)",live:true},seed:evs.slice(0,10).map(function(e){ return {t:(e.agent||"")+" · "+(e.action||"")+" · "+(e.bubble||""),s:"info",ack:false}; })}
+  ];
+  return '<div class="blk"><b class="micro">Flow · Division (read-only, live)</b> <select onchange="setFlowDiv(this.value)">'+Object.keys(divs).map(function(d){ return '<option'+(d===div?' selected':'')+'>'+esc(d)+'</option>'; }).join("")+'</select></div>'+mods.map(renderRoleModule).join("");
+}
+function chatDecorate(){ var host=document.getElementById("chatBox"); if(!host) return; var kids=host.children;
+  for(var i=0;i<kids.length;i++){ var m=(S.chat||[])[i]; if(!m||!m.mid||m.pending) continue; if(kids[i].querySelector("input[data-mid]")) continue;
+    kids[i].style.display=(!q||(m.text||"").toLowerCase().indexOf(q)>=0||(m.who||"").toLowerCase().indexOf(q)>=0)?"":"none";
+    var lb=document.createElement("label"); lb.style.cssText="float:right;margin-left:6px"; lb.innerHTML='<input type="checkbox" data-mid="'+esc(m.mid)+'"'+((S.chatSel||{})[m.mid]?" checked":"")+' aria-label="select message">'; kids[i].insertBefore(lb,kids[i].firstChild);
+    if(!kids[i].querySelector("[data-copy]")){ var cp=document.createElement("button"); cp.className="btn"; cp.setAttribute("data-copy",m.mid); cp.textContent="copy"; cp.style.cssText="float:right;margin-left:4px"; cp.onclick=function(){ try{ navigator.clipboard.writeText(m.text||""); toast("copied to clipboard"); }catch(e){ toast("copy failed",null,true); } }; kids[i].insertBefore(cp,kids[i].firstChild); } }
+  var fi=document.getElementById("chatFind"); if(fi&&!fi.__w){ fi.__w=1; fi.oninput=function(){ chatDecorate(); }; }
+  var q=((fi&&fi.value)||"").toLowerCase();
+  var n=Object.keys(S.chatSel||{}).length; var tot=(S.chat||[]).filter(function(m){ return m.mid&&!m.pending; }).length;
+  var cb=document.getElementById("chatSelNone"); if(cb) cb.style.display=n?"":"none";
+  var cc=document.getElementById("chatSelCount"); if(cc) cc.textContent=n?(n+" selected"):"";
+  var sa=document.getElementById("chatSelAll"); if(sa) sa.textContent=(n&&n>=tot)?"deselect all":"select all";
+  var ci=document.getElementById("chatIn"); if(ci&&S.suggest){ ci.value=S.suggest; S.suggest=""; } }
 function renderNav(){
   $("nav").innerHTML = tabsForRole().map(function(t){
     var n = t[0]==="queue"? S.queue.filter(function(q){return q.status==="pending";}).length : (t[0]==="audit"? S.audit.length : "");
-    return '<button data-v="'+t[0]+'" class="'+(S.view===t[0]?"on":"")+'"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="lbl">'+t[1]+'</span><span class="n">'+n+'</span></button>';
+    return '<button data-v="'+t[0]+'" title="'+t[1]+'" aria-label="'+t[1]+'" class="'+(S.view===t[0]?"on":"")+'"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="lbl">'+t[1]+'</span><span class="n">'+n+'</span></button>';
   }).join("");
 }
 function switchView(v){
   S.view=v;
   document.querySelectorAll(".view").forEach(function(el){ el.classList.toggle("on", el.id==="v-"+v); });
-  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
+  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v==="flow"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
   applyRoleBand();
   renderNav();
 }
@@ -577,7 +606,7 @@ function saveSettings(){
 }
 function boot(){
   var qp=new URLSearchParams(location.search).get("role");
-  S.chat=null; S.pendingFiles=[];
+  S.chat=null; S.pendingFiles=[]; S.chatSel={}; S.suggest=new URLSearchParams(location.search).get("suggest")||"";
   S.preview = !!(qp && (S.catalog||{})[qp]);
   if(S.preview) S.role=qp;
   var known=null; S.agents.forEach(function(a){ if(String(a.id).toLowerCase()===String(S.agent).toLowerCase()) known=a; });
@@ -764,16 +793,18 @@ function renderExtra(v){
 function renderExtraInner(v){
   $("roleuiTitle").textContent=((ROLE_UI&&ROLE_UI.role)||S.role)+" modules";
   var el=$("roleuiList");
+  if(v==="flow"){ $("roleuiTitle").textContent="Flow · division (live)"; el.innerHTML=renderFlow(); return; }
   if(v==="chat"){
-    S.chat=S.chat||lsGet("sf_chat_"+S.agent,[]);
+    S.chat=S.chat||lsGet("sf_chat_"+S.agent,[]); (S.chat||[]).forEach(function(m,i){ if(!m.mid) m.mid="m"+i+"_"+(m.ts||"legacy"); }); S.chatSel=S.chatSel||{};
     $("roleuiTitle").textContent="Chat · @"+S.agent;
     el.innerHTML='<div class="row" style="display:block"><b class="micro">Thread (stored on this device)</b>'
+      +'<input id="chatFind" placeholder="search in this thread" style="width:100%;margin:6px 0">'
       +'<div id="chatBox" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto">'
       +(S.chat.map(function(m){return '<div class="row"><div class="g"><b>'+esc(m.who)+'</b><small style="white-space:pre-wrap">'+esc(m.text)+'</small>'
         +((m.files&&m.files.length)?'<small class="t">files: '+esc(m.files.join(", "))+'</small>':'')+'</div><span class="t">'+esc(m.ts)+(m.pending?' · …':'')+'</span></div>';}).join("")||'<div class="row"><div class="g"><small>empty thread</small></div></div>')
       +'</div><textarea id="chatIn" placeholder="Ask this agent anything; attachments become context"></textarea>'
       +'<div class="row"><input type="file" id="chatFile" multiple style="display:none"><button id="attachBtn">attach</button>'
-      +'<button id="chatSend">send</button><button id="chatClear">clear thread</button><span class="t" id="chatFiles">no files</span></div></div>';
+      +'<button id="chatSend">send</button><button class="btn" id="chatSelAll">select all</button><button class="btn" id="chatExport">export thread</button><button class="btn" id="chatSelNone" style="display:none">cancel selection</button><span class="mut" id="chatSelCount" style="margin-left:6px"></span><button class="btn btn-danger" id="chatDelSel">delete selected</button><button id="chatClear">clear thread</button><span class="t" id="chatFiles">no files</span></div></div>';
     return;
   }
   if(v==="guide"){
@@ -821,8 +852,8 @@ $("roleuiList").addEventListener("click",function(e){
     if(!txt&&!(S.pendingFiles||[]).length){ toast("Write a message or attach a file.",null,true); return; }
     S.chat=S.chat||[]; var names=(S.pendingFiles||[]).map(function(f){return f.name;});
     var ctx=(S.pendingFiles||[]).map(function(f){return "["+f.name+"]\n"+(f.text||"");}).join("\n");
-    S.chat.push({who:"you",text:txt,ts:now(),files:names});
-    var think={who:"@"+S.agent,text:"thinking…",ts:now(),pending:true};
+    S.chat.push({mid:"m"+Date.now()+"_"+Math.random().toString(36).slice(2,7),who:"you",text:txt,ts:now(),files:names});
+    var think={mid:"m"+Date.now()+"_"+Math.random().toString(36).slice(2,7),who:"@"+S.agent,text:"thinking…",ts:now(),pending:true};
     S.chat.push(think); lsSet("sf_chat_"+S.agent,S.chat);
     S.pendingFiles=[]; renderExtra("chat");
     log("chat.ask",S.agent,txt.slice(0,40),"pending");
@@ -836,6 +867,15 @@ $("roleuiList").addEventListener("click",function(e){
       lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat");
       log("chat.reply",S.agent,ans?"engine answer":"local honest fallback",ans?"approved":"review"); });
     return; }
+  if(e.target.dataset && e.target.dataset.mid){ var mid=e.target.dataset.mid; S.chatSel=S.chatSel||{}; if(e.target.checked) S.chatSel[mid]=true; else delete S.chatSel[mid]; return; }
+  if(e.target.id==="chatSelAll"){ var all=(S.chat||[]).filter(function(m){ return m.mid&&!m.pending; }); var n0=Object.keys(S.chatSel||{}).length; S.chatSel={}; if(!(n0>=all.length&&all.length)){ all.forEach(function(m){ S.chatSel[m.mid]=true; }); } renderExtra("chat"); return; }
+  if(e.target.id==="chatSelNone"){ S.chatSel={}; renderExtra("chat"); return; }
+  if(e.target.id==="chatExport"){ var lines=["# Chat thread - @"+S.agent,""]; (S.chat||[]).forEach(function(m){ lines.push("**"+(m.who||"?")+"** ("+(m.ts||"")+")"); lines.push(""); lines.push(String(m.text||"")); lines.push(""); }); download("chat-"+S.agent+".md", lines.join("\n")); log("chat.export",S.agent,(S.chat||[]).length+" messages","approved"); return; }
+  if(e.target.id==="chatDelSel"){ var ids=Object.keys(S.chatSel||{}); if(!ids.length){ toast("select messages first"); return; }
+    if(!confirm("Delete "+ids.length+" selected message(s)? Undo available from the toast.")){ return; }
+    var oldAll=S.chat||[]; S.chat=(S.chat||[]).filter(function(m){ return !m.mid || !S.chatSel[m.mid]; }); S.chatSel={};
+    lsSet("sf_chat_"+S.agent,S.chat); log("chat.delete_selected",S.agent,ids.length+" messages deleted","info"); renderExtra("chat");
+    toast(ids.length+" deleted", function(){ S.chat=oldAll; lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.delete_selected.undo",S.agent,ids.length+" restored","approved"); }); return; }
   if(e.target.id==="chatClear"){ if(!confirm("Clear this thread? You can still undo from the toast.")){ return; } var old=S.chat||[]; S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,old.length+" messages cleared","info"); renderExtra("chat");
     toast("Thread cleared ("+old.length+")", function(){ S.chat=old; lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.clear.undo",S.agent,old.length+" messages restored","approved"); }); return; }
   if(e.target.id==="attachBtn"){ $("chatFile").click(); return; }
@@ -876,7 +916,7 @@ function loadRoleUI(role){
 }
 function renderRoleModule(m){
   var h=renderRoleModuleInner(m);
-  if(m.seed && m.seed.length){ return '<div class="row" style="margin:0 0 6px"><span class="chip warn">SIMULATED SEED — humans execute</span></div>'+h; }
+  if(m.seed && m.seed.length && !(m.config&&m.config.live)){ return '<div class="row" style="margin:0 0 6px"><span class="chip warn">SIMULATED SEED — humans execute</span></div>'+h; }
   return h;
 }
 function renderRoleModuleInner(m){
@@ -938,6 +978,8 @@ window.log = (function(orig){ return function(){ var r=orig.apply(this,arguments
     fetch("/api/work/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,action:String(a[0]||""),target:String(a[1]||""),reason:String(a[2]||""),status:String(a[3]||"info")})}).catch(function(){});
   }catch(e){}
   return r; }; })(window.log);
+var __re0=window.renderExtra; window.renderExtra=function(v){ var r=__re0.apply(this,arguments); if(v==="chat") chatDecorate(); return r; };
+var __ae0=window.askEngine; window.askEngine=function(p,cb){ return __ae0(p,function(a,e){ if(a){ var o=document.title; document.title="\u2714 Stratofly - answer ready"; setTimeout(function(){ document.title=o; },5000); } cb(a,e); }); };
 bind(); probeServer();
 </script>
 </body>
