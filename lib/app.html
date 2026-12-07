@@ -481,6 +481,86 @@ browse();
 
 <script>
 (function(){
+window.addEventListener("load", function(){
+  try{ if(!localStorage.getItem("sf_tour_done")){
+    var b=document.createElement("div"); b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:60;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px";
+    b.innerHTML='<b>First run? 3 steps</b><div class="mut" style="font-size:11px;margin:6px 0">1. Paste your NVIDIA key in ONBOARD &amp; Save key.<br>2. Create an agent (role = capability).<br>3. Open its Workbench — every output is a draft until you approve.</div><button class="btn btn-primary" id="tourOk">Got it</button>';
+    document.body.appendChild(b);
+    b.querySelector("#tourOk").onclick=function(){ try{ localStorage.setItem("sf_tour_done","1"); }catch(e){} b.remove(); };
+  } }catch(e){ console.warn("app-safe A3", e); }
+});
+window.loadSettings = (function(o){ return function(){ var p=o.apply(this,arguments);
+  return Promise.resolve(p).then(function(){ try{
+    var sel=$("aRole"); if(!sel||!CFG.catalog||sel.__og) return; sel.__og=1;
+    var byDiv={}; (CFG.roles||[]).forEach(function(n){ var dv=((CFG.catalog||{})[n]||{}).division||"General"; (byDiv[dv]=byDiv[dv]||[]).push(n); });
+    var cur=sel.value; sel.innerHTML="";
+    Object.keys(byDiv).sort().forEach(function(dv){ var og=document.createElement("optgroup"); og.label=dv; byDiv[dv].sort().forEach(function(n){ var op=document.createElement("option"); op.value=n; op.textContent=n; og.appendChild(op); }); sel.appendChild(og); });
+    if(cur) sel.value=cur;
+    var dd=document.createElement("div"); dd.id="aRoleDesc"; dd.className="mut"; dd.style.cssText="font-size:10px;margin-top:4px"; sel.parentNode.insertBefore(dd,sel.nextSibling);
+    sel.addEventListener("change", function(){ var d=(CFG.catalog||{})[sel.value]||{}; dd.textContent=(d.description||"")+" · privileges: "+Object.keys(d.privileges||{}).filter(function(k){ return (d.privileges||{})[k]; }).join(", "); });
+    sel.dispatchEvent(new Event("change"));
+  }catch(e){ console.warn("app-safe A1", e); } });
+}; })(window.loadSettings);
+window.renderCrew = (function(o){ return function(list){ var r=o.apply(this,arguments);
+  try{ if(list && list.length===0){ var g=$("crewGrid"); if(g && !g.querySelector("[data-cacta]")){ var d=document.createElement("div"); d.setAttribute("data-cacta","1"); d.style.cssText="padding:10px"; d.innerHTML='<span class="mut">No agents yet — create your first one to begin.</span> <button class="btn btn-primary" id="crewCta">Create agent</button>'; g.appendChild(d); d.querySelector("#crewCta").onclick=function(){ var e=$("aId"); if(e){ e.focus(); e.scrollIntoView({block:"center"}); } }; } } }catch(e){ console.warn("app-safe A2", e); }
+  return r; }; })(window.renderCrew);
+function sfLinks(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } }
+function sfSave(a){ try{ localStorage.setItem("sf_social_links", JSON.stringify(a)); }catch(e){} }
+function renderSfLinks(){
+  var ls=sfLinks();
+  var html=ls.length?ls.map(function(x,i){ return '<div class="row" style="margin:4px 0"><b>'+esc(x.platform)+'</b> <span class="mono">'+esc(x.handle)+'</span> <span class="badge">simulate</span> <button class="btn btn-danger" data-sfunlink="'+i+'">unlink</button></div>'; }).join(""):'<span class="mut">none yet — link one on the left.</span>';
+  var b=document.getElementById("sfLinkedBody"); if(b) b.innerHTML=html;
+  var s=document.getElementById("sfSetList"); if(s) s.innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sfunlink]"), function(btn){
+    btn.onclick=function(){ var i=+btn.getAttribute("data-sfunlink"); var ls=sfLinks(); var rm=ls[i]; if(!rm) return;
+      if(!confirm("Unlink "+rm.platform+" "+rm.handle+"?")){ return; }
+      ls.splice(i,1); sfSave(ls); renderSfLinks(); toast("unlinked","ok"); };
+  });
+}
+function sfLinks(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } }
+function sfSave(a){ try{ localStorage.setItem("sf_social_links", JSON.stringify(a)); }catch(e){} }
+function renderSfLinks(){
+  var ls=sfLinks();
+  var html=ls.length?ls.map(function(x,i){ return '<div class="row" style="margin:4px 0"><b>'+esc(x.platform)+'</b> <span class="mono">'+esc(x.handle)+'</span> <span class="badge">simulate</span> <button class="btn btn-danger" data-sfunlink="'+i+'">unlink</button></div>'; }).join(""):'<span class="mut">none yet — link one on the left.</span>';
+  var b=document.getElementById("sfLinkedBody"); if(b) b.innerHTML=html;
+  var s=document.getElementById("sfSetList"); if(s) s.innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sfunlink]"), function(btn){
+    btn.onclick=function(){ var i=+btn.getAttribute("data-sfunlink"); var ls=sfLinks(); var rm=ls[i]; if(!rm) return;
+      if(!confirm("Unlink "+rm.platform+" "+rm.handle+"?")){ return; }
+      ls.splice(i,1); sfSave(ls); renderSfLinks(); toast("unlinked","ok"); };
+  });
+}
+function sfPlace(){
+  try{
+    var o1=document.getElementById("sfGuardCard"); if(o1) o1.remove();
+    var o2=document.getElementById("sfHandCard"); if(o2) o2.remove();
+    if(document.getElementById("sfSocialRow")){ renderSfLinks(); return true; }
+    var top=null; var cards=document.querySelectorAll(".card");
+    for(var i=0;i<cards.length;i++){ if(/TOP AGENTS BY EVENTS/i.test((cards[i].textContent||"").slice(0,60))){ top=cards[i]; break; } }
+    if(!top) return false;
+    var row=document.createElement("div"); row.id="sfSocialRow";
+    row.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;margin-top:14px";
+    top.parentNode.insertBefore(row, top); row.appendChild(top);
+    var c1=document.createElement("div"); c1.className="card"; c1.id="sfConnectCard";
+    c1.innerHTML='<h2>Connect social media</h2><div class="mut" style="font-size:11px">Link accounts for draft-first posting. Real OAuth arrives Jan 2027; links here are SIMULATED, stored on this device only.</div><div class="row" style="margin:8px 0"><select id="sfPlat"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>Telegram</option><option>GitHub</option></select><input id="sfHandle" placeholder="@handle / bot name" style="flex:1"><button class="btn btn-primary" id="sfLink">Link</button></div><button class="btn" id="sfOpenSet">Open connect settings</button>';
+    row.appendChild(c1);
+    c1.querySelector("#sfLink").onclick=function(){ var pl=c1.querySelector("#sfPlat").value; var hd=(c1.querySelector("#sfHandle").value||"").trim();
+      if(!hd){ toast("handle required","err"); return; }
+      var ls=sfLinks(); for(var k=0;k<ls.length;k++){ if(ls[k].platform===pl&&ls[k].handle===hd){ toast("already linked","err"); return; } }
+      ls.push({platform:pl,handle:hd,ts:new Date().toISOString(),mode:"simulate"}); sfSave(ls);
+      c1.querySelector("#sfHandle").value=""; renderSfLinks(); toast("linked (simulate): "+pl+" "+hd,"ok"); };
+    c1.querySelector("#sfOpenSet").onclick=function(){ act("open-settings"); setTimeout(function(){ var s=document.getElementById("sfSetSection"); if(s) s.scrollIntoView({block:"center"}); },150); };
+    var c2=document.createElement("div"); c2.className="card"; c2.id="sfLinkedCard";
+    c2.innerHTML='<h2>Linked accounts</h2><div id="sfLinkedBody" class="mut">none yet</div>'; row.appendChild(c2);
+    if(!document.getElementById("sfSetSection")){ var sm=document.getElementById("setModal");
+      if(sm){ var sec=document.createElement("div"); sec.className="modal-section"; sec.id="sfSetSection";
+        sec.innerHTML='<h4>Social connections (simulate)</h4><div class="mut" style="font-size:11px">Device-local only. Real OAuth + posting adapters ship Jan 2027 (dryrun-first, human approve).</div><div id="sfSetList" class="mut" style="margin-top:6px"></div>';
+        (sm.querySelector(".modal-body")||sm).appendChild(sec); } }
+    renderSfLinks();
+    return true;
+  }catch(e){ console.warn("sfPlace", e); return false; }
+}
+window.addEventListener("load", function(){ var n=0; var iv=setInterval(function(){ n++; if(sfPlace()||n>25){ clearInterval(iv); } },400); });
 function grid(){var hs=document.querySelectorAll('h2');for(var i=0;i<hs.length;i++){if(/Live Crew/i.test(hs[i].textContent)){var c=hs[i].closest('.card')||hs[i].parentElement;return c.querySelector('.grid')||hs[i].nextElementSibling;}}return null;}
 var ROLE={};
 function roles(){fetch('/api/state').then(function(r){return r.json();}).then(function(s){(s.agents||[]).forEach(function(a){ROLE[a.id]=a.role;});}).catch(function(){});}
