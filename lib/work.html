@@ -459,7 +459,8 @@ function renderGallery(){
   var rows=Object.keys(cat).filter(function(n){ return !q||n.toLowerCase().indexOf(q)>=0||(cat[n].division||"").toLowerCase().indexOf(q)>=0||(cat[n].description||"").toLowerCase().indexOf(q)>=0; });
   return '<div class="blk"><b class="micro">Search 101 roles</b> <input id="galQ" value="'+esc(S.galQ||"")+'" placeholder="name / division / keyword" style="width:60%"><span class="mut"> '+rows.length+' match</span></div>'
     +'<div class="row" style="display:block"><table><thead><tr><th>role</th><th>division</th><th>modules</th><th>what it does</th><th></th></tr></thead><tbody>'
-    +rows.map(function(n){ var d=cat[n]||{}; return '<tr><td>'+esc(n)+'</td><td>'+esc(d.division||"")+'</td><td>'+((d.modules||[]).length)+'</td><td>'+esc(d.description||"")+'</td><td><button class="btn" onclick="location.href='/work?role='+encodeURIComponent(''+esc(n)+'')">preview</button></td></tr>'; }).join("")
+    +rows.map(function(n){ var d=cat[n]||{}; return '<tr><td>'+esc(n)+'</td><td>'+esc(d.division||"")+'</td><td>'+((d.modules||[]).length)+'</td><td>'+esc(d.description||"")+'</td><td><button class="btn" data-gal="'+esc(n)+'">preview</button></td></tr>'; }).join("")
+document.addEventListener("click", function(e){ var b=(e.target&&e.target.closest)?e.target.closest("[data-gal]"):null; if(b){ location.href="/work?role="+encodeURIComponent(b.getAttribute("data-gal")); return; } var h=(e.target&&e.target.closest)?e.target.closest("[data-home]"):null; if(h){ location.href="/"; } });
     +'</tbody></table></div>';
 }
 function setFlowDiv(v){ S.flowDiv=v; try{ localStorage.setItem("sf_flow_div",v); }catch(e){} S.flowState=null; renderExtra("flow"); }
@@ -986,7 +987,7 @@ if(t==="chart"){ var win=c.win||seed.length; var vis=seed.slice(0,win); var mx=M
 }
 function renderRoleUI(){
   var el=$("roleuiList");
-  if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback). <button class="btn" onclick="location.href='/'">Create or pick an agent</button></p></div>'; return; }
+  if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback). <button class="btn" data-home="1">Create or pick an agent</button></p></div>'; return; }
   $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
   el.innerHTML=(ROLE_UI.modules||[]).filter(function(m){return !(m.config&&m.config.rail);}).map(renderRoleModule).join("");
 }
