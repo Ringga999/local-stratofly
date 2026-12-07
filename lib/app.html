@@ -561,6 +561,50 @@ function sfPlace(){
   }catch(e){ console.warn("sfPlace", e); return false; }
 }
 window.addEventListener("load", function(){ var n=0; var iv=setInterval(function(){ n++; if(sfPlace()||n>25){ clearInterval(iv); } },400); });
+document.addEventListener("keydown", function(e){
+  if(e.key!=="Escape") return;
+  Array.prototype.forEach.call(document.querySelectorAll(".modal.show"), function(m){ m.classList.remove("show"); });
+});
+document.addEventListener("click", function(e){
+  var b=e.target; if(!b || b.id!=="sfLink") return;
+  var card=document.getElementById("sfConnectCard"); if(!card) return;
+  var pl=(card.querySelector("#sfPlat")||{}).value||"X";
+  var hd=((card.querySelector("#sfHandle")||{}).value||"").trim();
+  var pats={X:/^@?[A-Za-z0-9_]{1,15}$/,Instagram:/^@?[A-Za-z0-9._]{1,30}$/,LinkedIn:/^[A-Za-z0-9\-]{3,100}$/,Telegram:/^@?[A-Za-z0-9_]{5,32}$/,GitHub:/^[A-Za-z0-9\-]{1,39}$/};
+  var re=pats[pl]||pats.X;
+  if(hd && !re.test(hd)){ e.stopPropagation(); e.preventDefault(); toast("handle invalid for "+pl+": expected "+re.source,"err"); }
+}, true);
+window.addEventListener("load", function(){
+  try{
+    if(document.getElementById("sfPlatStatus")) return;
+    var sm=document.getElementById("setModal"); if(!sm) return;
+    var sec=document.createElement("div"); sec.className="modal-section"; sec.id="sfPlatStatus";
+    var req={X:"OAuth2 user-context; write scope needs app approval; rate limits per 15-min window.",Instagram:"Graph API business account + app review; read insights + draft captions only; automated engagement forbidden.",LinkedIn:"OAuth2 w/ member permission; posting via approved API only.",Telegram:"Bot token (bot API); flood limits apply; no user-account automation.",GitHub:"Fine-grained PAT; repo scopes minimal; secondary rate limits."};
+    var ls=(function(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } })();
+    sec.innerHTML='<h4>Platform connect status</h4>'+Object.keys(req).map(function(p){
+      var linked=ls.filter(function(x){ return x.platform===p; });
+      return '<div class="row" style="margin:6px 0;align-items:flex-start"><div class="g"><b>'+p+'</b> <span class="badge">'+(linked.length?"linked (simulate)":"not linked")+'</span><small>'+linked.map(function(x){ return esc(x.handle); }).join(", ")+'</small></div><div class="mut" style="font-size:10px;max-width:60%">'+req[p]+'</div></div>';
+    }).join("")+'<div class="mut" style="font-size:10px;margin-top:6px">Real OAuth + posting adapters: Jan 2027 (dryrun-first, human approve).</div>';
+    (sm.querySelector(".modal-body")||sm).appendChild(sec);
+  }catch(e){ console.warn("sfPlatStatus", e); }
+});
+window.addEventListener("load", function(){
+  try{ setTimeout(function(){ var t=document.getElementById("tourOk"); if(t&&t.parentNode) t.parentNode.remove(); },12000); }catch(e){}
+  try{
+    var cards=document.querySelectorAll(".card"); var repo=null;
+    for(var i=0;i<cards.length;i++){ if(/WATCHED REPOS/i.test((cards[i].textContent||"").slice(0,40))){ repo=cards[i]; break; } }
+    if(repo&&!document.getElementById("sfSnapBtn")){ var b=document.createElement("button"); b.id="sfSnapBtn"; b.className="btn"; b.textContent="export crew snapshot"; b.style.marginTop="8px";
+      b.onclick=function(){ try{ var data={ts:new Date().toISOString(),agents:(window.STATE&&STATE.agents)||[],limits:(window.CFG&&CFG.limits)||{},repos:(window.CFG&&CFG.repos)||[],linked:(function(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } })()};
+        var bl=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stratofly-crew-snapshot.json"; a.click(); }catch(e){} };
+      repo.appendChild(b); }
+  }catch(e){}
+  try{
+    if(!document.getElementById("sfChainChip")){ jget("/api/memory/status").then(function(m){ var h=document.querySelector("header"); if(!h) return; var s=document.createElement("span"); s.id="sfChainChip"; s.className="badge"; s.style.marginLeft="8px"; s.textContent="chain: "+((m&&m.mode)||"local"); h.appendChild(s); }); }
+  }catch(e){}
+  try{
+    if(!document.getElementById("sfStageLabel")){ var h2=document.querySelector("header"); if(h2){ var d=document.createElement("span"); d.id="sfStageLabel"; d.className="mut"; d.style.cssText="margin-left:10px;font-size:10px"; d.textContent="early-stage · full release Jan 2027"; h2.appendChild(d); } }
+  }catch(e){}
+});
 function grid(){var hs=document.querySelectorAll('h2');for(var i=0;i<hs.length;i++){if(/Live Crew/i.test(hs[i].textContent)){var c=hs[i].closest('.card')||hs[i].parentElement;return c.querySelector('.grid')||hs[i].nextElementSibling;}}return null;}
 var ROLE={};
 function roles(){fetch('/api/state').then(function(r){return r.json();}).then(function(s){(s.agents||[]).forEach(function(a){ROLE[a.id]=a.role;});}).catch(function(){});}
