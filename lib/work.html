@@ -20,7 +20,7 @@
 <style>
 :root{
   --ink:#0f1216; --surface:#161b21; --overlay:#1d242b; --line:#2a333c; --line2:#39434e;
-  --text:#e7e3d8; --muted:#8b95a1; --dim:#9aa4b0;--danger-text:#ff7a7e;
+  --text:#e7e3d8; --muted:#8b95a1; --dim:#5d6873;
   --follow:#3ecf7a; --review:#e6a13c; --skip:#7a8794; --danger:#e5484d; --info:#4aa3ff; --acid:#c8f04b;
   --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Menlo,Consolas,monospace;
   --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
@@ -85,13 +85,6 @@ svg.ic{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;ver
 .vhead .sp{flex:1}
 .vbody{flex:1;min-height:0;display:flex}
 #tblwrap{flex:1;min-width:0;overflow:auto}
-#roleuiList tbody tr:nth-child(even){background:var(--overlay,#1d242b)}
-#roleuiList table{min-width:640px}
-#roleuiList thead th{position:sticky;top:0;background:var(--surface,#161b21)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(max-width:800px){#nav{display:flex;flex-direction:row;overflow-x:auto;width:auto}#nav .lbl{display:inline}}
-:root{--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px}
-td,th{font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:12px}
 thead th{position:sticky;top:0;z-index:2;background:var(--overlay);border-bottom:1px solid var(--line2);text-align:left;padding:6px 8px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
 thead th:hover{color:var(--text)}
@@ -440,7 +433,7 @@ function tabsForRole(){
     if(cm0.indexOf("mgmt")>=0) base.push(["mgmt","Management"]);
     if((ROLE_UI.modules||[]).length) base.push(["roleui",(ROLE_UI.role||S.role)+" gate"]);
     (ROLE_UI.modules||[]).forEach(function(m){ if(m.config&&m.config.rail) base.push(["mod:"+m.type,(m.config.title||m.type)]); });
-    base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"],["flow","Flow"],["gallery","Roles"]);
+    base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"],["flow","Flow"]);
     if(cm0.indexOf("growth")>=0) base.push(["queue","Approve"]);
     return base.concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";}));
   }
@@ -452,16 +445,7 @@ function tabsForRole(){
     if(t[0]==="growth") return g;
     if(t[0]==="mgmt") return mg;
     return true;
-  }).concat([["flow","Flow"],["gallery","Roles"]]);
-}
-function renderGallery(){
-  var q=(S.galQ||"").toLowerCase(); var cat=S.catalog||{};
-  var rows=Object.keys(cat).filter(function(n){ return !q||n.toLowerCase().indexOf(q)>=0||(cat[n].division||"").toLowerCase().indexOf(q)>=0||(cat[n].description||"").toLowerCase().indexOf(q)>=0; });
-  return '<div class="blk"><b class="micro">Search 101 roles</b> <input id="galQ" value="'+esc(S.galQ||"")+'" placeholder="name / division / keyword" style="width:60%"><span class="mut"> '+rows.length+' match</span></div>'
-    +'<div class="row" style="display:block"><table><thead><tr><th>role</th><th>division</th><th>modules</th><th>what it does</th><th></th></tr></thead><tbody>'
-    +rows.map(function(n){ var d=cat[n]||{}; return '<tr><td>'+esc(n)+'</td><td>'+esc(d.division||"")+'</td><td>'+((d.modules||[]).length)+'</td><td>'+esc(d.description||"")+'</td><td><button class="btn" data-gal="'+esc(n)+'">preview</button></td></tr>'; }).join("")
-document.addEventListener("click", function(e){ var b=(e.target&&e.target.closest)?e.target.closest("[data-gal]"):null; if(b){ location.href="/work?role="+encodeURIComponent(b.getAttribute("data-gal")); return; } var h=(e.target&&e.target.closest)?e.target.closest("[data-home]"):null; if(h){ location.href="/"; } });
-    +'</tbody></table></div>';
+  }).concat([["flow","Flow"]]);
 }
 function setFlowDiv(v){ S.flowDiv=v; try{ localStorage.setItem("sf_flow_div",v); }catch(e){} S.flowState=null; renderExtra("flow"); }
 function renderFlow(){
@@ -501,7 +485,7 @@ function renderNav(){
 function switchView(v){
   S.view=v;
   document.querySelectorAll(".view").forEach(function(el){ el.classList.toggle("on", el.id==="v-"+v); });
-  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v==="flow"||v==="gallery"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
+  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v==="flow"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
   applyRoleBand();
   renderNav();
 }
@@ -809,7 +793,6 @@ function renderExtra(v){
 function renderExtraInner(v){
   $("roleuiTitle").textContent=((ROLE_UI&&ROLE_UI.role)||S.role)+" modules";
   var el=$("roleuiList");
-  if(v==="gallery"){ $("roleuiTitle").textContent="Role gallery"; el.innerHTML=renderGallery(); return; }
   if(v==="flow"){ $("roleuiTitle").textContent="Flow · division (live)"; el.innerHTML=renderFlow(); return; }
   if(v==="chat"){
     S.chat=S.chat||lsGet("sf_chat_"+S.agent,[]); (S.chat||[]).forEach(function(m,i){ if(!m.mid) m.mid="m"+i+"_"+(m.ts||"legacy"); }); S.chatSel=S.chatSel||{};
@@ -978,16 +961,15 @@ function renderRoleModuleInner(m){
         +'<button data-ack="'+esc(t)+':'+i+'">'+(r.ack?"acked":"ack")+'</button></div>'; }).join("")+'</div>'; }
   if(t==="form"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><div class="grid2">'+(c.fields||[]).map(function(f){return '<div class="field"><label>'+esc(f)+'</label><input placeholder="'+esc(f)+'"></div>';}).join("")+'</div><button data-fg="'+esc(t)+'">generate preview</button><pre data-fprev>preview…</pre></div>'; }
   if(t==="feed"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+(r.s==="pos"?"ok":r.s==="neg"?"bad":"info")+'">'+esc(r.s)+'</span><button data-ru="ack" data-t="'+esc(t)+'" data-i="'+i+'">'+(r.ack?"acked":"ack")+'</button></div>';}).join("")+'</div>'; }
-if(t==="chart"){ var win=c.win||seed.length; var vis=seed.slice(0,win); var mx=Math.max.apply(null,vis.concat([1]));
-    var sem=function(v){ return (c.thresholds&&v>=c.thresholds.bad)?"var(--danger)":(c.thresholds&&v>=c.thresholds.warn)?"var(--review)":"var(--info)"; };
-    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><div style="display:flex;flex-direction:column;gap:4px;margin:6px 0">'+vis.map(function(v,i){ return '<div style="display:flex;align-items:center;gap:8px"><span class="micro" style="width:2.5em;text-align:right;font-family:var(--mono)">'+(i+1)+'</span><div style="flex:1;height:8px;background:var(--line);border-radius:2px;overflow:hidden"><div style="height:100%;width:'+Math.max(2,Math.round(100*v/mx))+'%;background:'+sem(v)+'"></div></div><span style="font-family:var(--mono);font-size:12px;min-width:3em">'+v+(v===mx?" \u2190max":"")+'</span></div>'; }).join("")+'</div><div class="micro">min 0 \u00b7 max '+mx+' \u00b7 unit '+esc(c.unit||"count")+'</div><input type="range" min="1" max="'+seed.length+'" value="'+win+'" data-chart="'+esc(t)+'" aria-label="window"></div>'; }
+  if(t==="chart"){ var win=c.win||seed.length; var vis=seed.slice(0,win); var mx=Math.max.apply(null,vis.concat([1]));
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><pre>'+vis.map(function(v){return "#".repeat(Math.round(20*v/mx))+" "+v;}).join("\n")+'</pre><input type="range" min="1" max="'+seed.length+'" value="'+win+'" data-chart="'+esc(t)+'"></div>'; }
   if(t==="board"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.who||"")+'</small></div><span class="chip '+esc(r.s)+'">'+esc(r.s)+'</span>'+(r.s==="idle"?'<button data-ru="run" data-t="'+esc(t)+'" data-i="'+i+'">run</button>':'')+'</div>';}).join("")+'</div>'; }
   if(t==="timeline"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r){return '<div class="row"><span class="t">'+esc(r.ts||"")+'</span><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+esc(r.s||"info")+'">'+esc(r.s||"info")+'</span></div>';}).join("")+'</div>'; }
   return '<div class="row"><div class="g"><b>'+esc(t)+'</b><small>renderer pending</small></div></div>';
 }
 function renderRoleUI(){
   var el=$("roleuiList");
-  if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback). <button class="btn" data-home="1">Create or pick an agent</button></p></div>'; return; }
+  if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback).</p></div>'; return; }
   $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
   el.innerHTML=(ROLE_UI.modules||[]).filter(function(m){return !(m.config&&m.config.rail);}).map(renderRoleModule).join("");
 }
@@ -996,7 +978,7 @@ window.log = (function(orig){ return function(){ var r=orig.apply(this,arguments
     fetch("/api/work/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,action:String(a[0]||""),target:String(a[1]||""),reason:String(a[2]||""),status:String(a[3]||"info")})}).catch(function(){});
   }catch(e){}
   return r; }; })(window.log);
-var __re0=window.renderExtra; window.renderExtra=function(v){ var r=__re0.apply(this,arguments); if(v==="chat") chatDecorate(); if(v==="gallery"){ var g=document.getElementById("galQ"); if(g&&!g.__w){ g.__w=1; g.oninput=function(){ S.galQ=g.value; renderExtra("gallery"); var g2=document.getElementById("galQ"); if(g2){g2.focus(); g2.selectionStart=g2.selectionEnd=g2.value.length;} }; } } } return r; };
+var __re0=window.renderExtra; window.renderExtra=function(v){ var r=__re0.apply(this,arguments); if(v==="chat") chatDecorate(); return r; };
 var __ae0=window.askEngine; window.askEngine=function(p,cb){ return __ae0(p,function(a,e){ if(a){ var o=document.title; document.title="\u2714 Stratofly - answer ready"; setTimeout(function(){ document.title=o; },5000); } cb(a,e); }); };
 bind(); probeServer();
 </script>
