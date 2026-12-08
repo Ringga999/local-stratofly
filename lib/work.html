@@ -485,7 +485,7 @@ function renderNav(){
 function switchView(v){
   S.view=v;
   document.querySelectorAll(".view").forEach(function(el){ el.classList.toggle("on", el.id==="v-"+v); });
-  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v==="flow"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
+  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v==="flow"||v==="voice"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
   applyRoleBand();
   renderNav();
 }
@@ -793,6 +793,7 @@ function renderExtra(v){
 function renderExtraInner(v){
   $("roleuiTitle").textContent=((ROLE_UI&&ROLE_UI.role)||S.role)+" modules";
   var el=$("roleuiList");
+  if(v==="voice"){ $("roleuiTitle").textContent="Voice · local TTS"; el.innerHTML=renderVoice(); return; }
   if(v==="flow"){ $("roleuiTitle").textContent="Flow · division (live)"; el.innerHTML=renderFlow(); return; }
   if(v==="chat"){
     S.chat=S.chat||lsGet("sf_chat_"+S.agent,[]); (S.chat||[]).forEach(function(m,i){ if(!m.mid) m.mid="m"+i+"_"+(m.ts||"legacy"); }); S.chatSel=S.chatSel||{};
@@ -978,8 +979,107 @@ window.log = (function(orig){ return function(){ var r=orig.apply(this,arguments
     fetch("/api/work/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,action:String(a[0]||""),target:String(a[1]||""),reason:String(a[2]||""),status:String(a[3]||"info")})}).catch(function(){});
   }catch(e){}
   return r; }; })(window.log);
-var __re0=window.renderExtra; window.renderExtra=function(v){ var r=__re0.apply(this,arguments); if(v==="chat") chatDecorate(); return r; };
+var __re0=window.renderExtra; window.renderExtra=function(v){ var r=__re0.apply(this,arguments); if(v==="chat") chatDecorate(); if(v==="voice"){ fillVoiceSel(); voiceDecorate(); } return r; };
 var __ae0=window.askEngine; window.askEngine=function(p,cb){ return __ae0(p,function(a,e){ if(a){ var o=document.title; document.title="\u2714 Stratofly - answer ready"; setTimeout(function(){ document.title=o; },5000); } cb(a,e); }); };
+var VOICE_ROLES=["PodcastProducer","VideoEditor","Translator","Communicator","CustomerSupport"];
+function voiceCfg(){ try{ return JSON.parse(localStorage.getItem("sf_voice_cfg")||"{}"); }catch(e){ return {}; } }
+function voiceSaveCfg(c){ try{ localStorage.setItem("sf_voice_cfg", JSON.stringify(c)); }catch(e){} }
+function voiceHist(){ try{ return JSON.parse(localStorage.getItem("sf_voice_hist")||"[]"); }catch(e){ return []; } }
+function voiceSaveHist(h){ try{ localStorage.setItem("sf_voice_hist", JSON.stringify(h.slice(0,20))); }catch(e){} }
+function voiceHistHtml(h){ if(!h.length) return '<span class="mut">no previews yet</span>';
+  return h.map(function(x,i){ return '<div class="row" style="margin:4px 0"><button class="btn" data-vrep="'+i+'">replay</button><b>'+esc(x.role||"")+'</b><span class="mut">'+esc((x.text||"").slice(0,60))+'</span><span class="micro">'+esc(x.ts||"")+'</span><button class="btn btn-danger" data-vdel="'+i+'">x</button></div>'; }).join(""); }
+function fillVoiceSel(){ var sel=document.getElementById("voiceSel"); if(!sel||sel.__filled) return; sel.__filled=1;
+  var doFill=function(){ var vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; var cfg=voiceCfg();
+    sel.innerHTML=vs.map(function(v,i){ return '<option value="'+i+'"'+(v.name===cfg.voice?' selected':'')+'>'+esc(v.name)+" ("+esc(v.lang)+")</option>"; }).join("")||'<option>no OS voices</option>'; };
+  doFill(); if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=doFill; } }
+function renderVoice(){
+  var cfg=voiceCfg();
+  if(!("speechSynthesis" in window)) return '<div class="blk"><b class="micro">Voice</b><div class="mut">browser ini tidak punya speechSynthesis — preview suara tidak tersedia (jujur, bukan error).</div></div>';
+  var h='<div class="blk"><b class="micro">Voice · local TTS (browser/OS voices, no network, no recording)</b></div>';
+  h+='<div class="row" style="display:block"><textarea id="voiceSrc" rows="6" placeholder="type or paste draft text to speak">'+esc(cfg.last||"")+'</textarea></div>';
+  h+='<div class="row"><select id="voiceSel" class="btn"></select><label class="mut" style="margin-left:8px">rate <input id="voiceRate" type="range" min="0.5" max="2" step="0.1" value="'+(cfg.rate||1)+'"></label><button class="btn btn-primary" id="voicePlay" style="margin-left:8px">speak</button><button class="btn" id="voiceStop">stop</button></div>';
+  h+='<div class="blk"><b class="micro">History (shared across the 5 voice roles, this device)</b><div id="voiceHist">'+voiceHistHtml(voiceHist())+'</div><button class="btn" id="voiceClear" style="margin-top:6px">clear history</button></div>';
+  return h; }
+function voiceSpeak(text){ try{ if(!("speechSynthesis" in window)) return;
+  var cfg=voiceCfg(); var vs=speechSynthesis.getVoices()||[]; var u=new SpeechSynthesisUtterance(text);
+  var pick=null; for(var i=0;i<vs.length;i++){ if(vs[i].name===cfg.voice){ pick=vs[i]; break; } }
+  if(!pick){ for(var j=0;j<vs.length;j++){ if((vs[j].lang||"").indexOf("id")===0){ pick=vs[j]; break; } } }
+  if(pick) u.voice=pick; u.rate=parseFloat(cfg.rate||1);
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  cfg.last=text; voiceSaveCfg(cfg);
+  var h=voiceHist(); h.unshift({ts:new Date().toLocaleTimeString("en-GB",{hour12:false}),role:(window.S&&S.role)||"",text:text.slice(0,200),voice:pick?pick.name:"default",rate:u.rate}); voiceSaveHist(h);
+  var hb=document.getElementById("voiceHist"); if(hb) hb.innerHTML=voiceHistHtml(h);
+  log("voice.preview",(window.S&&S.role)||"",(text.length+" chars, local TTS"),"info");
+}catch(e){ console.warn("voiceSpeak", e); } }
+document.addEventListener("click", function(e){
+  try{
+    var t2=e.target; if(!t2||!t2.closest) return;
+    if(t2.closest("#voicePlay")){ var src=document.getElementById("voiceSrc"); if(src&&(src.value||"").trim()) voiceSpeak(src.value.trim()); return; }
+    if(t2.closest("#voiceStop")){ if("speechSynthesis" in window) speechSynthesis.cancel(); return; }
+    if(t2.closest("#voiceClear")){ voiceSaveHist([]); var hb=document.getElementById("voiceHist"); if(hb) hb.innerHTML=voiceHistHtml([]); return; }
+    var rp=t2.closest("[data-vrep]"); if(rp){ var h1=voiceHist(); var it=h1[+rp.getAttribute("data-vrep")]; if(it) voiceSpeak(it.text||""); return; }
+    var dl=t2.closest("[data-vdel]"); if(dl){ var h2=voiceHist(); h2.splice(+dl.getAttribute("data-vdel"),1); voiceSaveHist(h2); var hb2=document.getElementById("voiceHist"); if(hb2) hb2.innerHTML=voiceHistHtml(h2); return; }
+  }catch(e){}
+});
+document.addEventListener("change", function(e){
+  try{
+    if(e.target&&e.target.id==="voiceSel"){ var cfg=voiceCfg(); var vs=speechSynthesis.getVoices()||[]; var v=vs[+e.target.value]; if(v) cfg.voice=v.name; voiceSaveCfg(cfg); }
+  }catch(e2){}
+});
+document.addEventListener("input", function(e){
+  try{ if(e.target&&e.target.id==="voiceRate"){ var cfg=voiceCfg(); cfg.rate=e.target.value; voiceSaveCfg(cfg); } }catch(e2){}
+});
+window.tabsForRole=(function(o){ return function(){ var r=o.apply(this,arguments)||[];
+  try{ var role=(window.S&&S.role)||""; if(VOICE_ROLES.indexOf(role)>=0){ var has=false; for(var i=0;i<r.length;i++){ if(r[i][0]==="voice") has=true; }
+    if(!has){ var ix=-1; for(var j=0;j<r.length;j++){ if(r[j][0]==="settings") ix=j; } if(ix<0) ix=r.length; r.splice(ix,0,["voice","Voice"]); } } }catch(e){}
+  return r; }; })(window.tabsForRole);
+var VS_BASE="https://cdn.jsdelivr.net/gh/revolunet/mespeak@master/";
+var VS_STATE="idle";
+function voiceEngine(cb){
+  if(window.meSpeak&&meSpeak.isConfigLoaded&&meSpeak.isVoiceLoaded){ VS_STATE="ready"; cb(true); return; }
+  if(VS_STATE==="loading"){ cb(false); return; }
+  VS_STATE="loading"; voiceEngineStatus();
+  var s=document.createElement("script"); s.src=VS_BASE+"mespeak.js";
+  s.onload=function(){ try{
+    meSpeak.loadConfig(VS_BASE+"mespeak_config.json");
+    meSpeak.loadVoice(VS_BASE+"voices/en/en.json", function(){ VS_STATE="ready"; voiceEngineStatus(); cb(true); });
+  }catch(e){ VS_STATE="unavailable"; voiceEngineStatus(); cb(false); } };
+  s.onerror=function(){ VS_STATE="unavailable"; voiceEngineStatus(); cb(false); };
+  document.head.appendChild(s);
+}
+function voiceEngineStatus(){ var el=document.getElementById("voiceEngine"); if(el) el.textContent="download engine: OS voices via host (System.Speech) - same voices as live preview"; }
+function voiceWavBytes(text){ var r=meSpeak.speak(text,{rawdata:"array",amplitude:100,pitch:50,speed:175});
+  if(r instanceof ArrayBuffer) return new Uint8Array(r);
+  if(r&&r.buffer instanceof ArrayBuffer) return new Uint8Array(r.buffer);
+  if(Array.isArray(r)) return Uint8Array.from(r);
+  return null; }
+function voiceDownload(text,tag){ fetch("/api/voice/wav?text="+encodeURIComponent(text.slice(0,600))).then(function(r){ if(!r.ok) throw new Error("server "+r.status); return r.blob(); }).then(function(bl){ var a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stratofly-voice-"+(tag||"preview")+"-"+Date.now()+".wav"; a.click(); log("voice.download",(window.S&&S.role)||"",(text.length+" chars -> WAV via OS voices"),"approved"); toast("WAV downloaded ("+Math.round(bl.size/1024)+" KB)"); }).catch(function(e){ toast("download failed: "+e.message,"err"); }); }
+function voiceExportHist(fmt){ var h=voiceHist();
+  if(fmt==="json"){ var bl=new Blob([JSON.stringify(h,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stratofly-voice-history.json"; a.click(); return; }
+  var md=["# Stratofly voice history",""]; h.forEach(function(x){ md.push("- **"+(x.role||"")+"** "+(x.ts||"")+" · voice "+(x.voice||"")+" · rate "+(x.rate||1)); md.push(""); md.push(x.text||""); md.push(""); });
+  var bl2=new Blob([md.join("\n")],{type:"text/markdown"}); var a2=document.createElement("a"); a2.href=URL.createObjectURL(bl2); a2.download="stratofly-voice-history.md"; a2.click(); }
+function voiceDecorate(){
+  try{
+    var host=document.getElementById("roleuiList"); if(!host) return;
+    if(!document.getElementById("voiceDlRow")){
+      var row=document.createElement("div"); row.id="voiceDlRow"; row.className="row"; row.style.cssText="margin:8px 0;flex-wrap:wrap";
+      row.innerHTML='<button class="btn btn-primary" id="voiceWav">download WAV</button><button class="btn" id="voiceExpMd">export history MD</button><button class="btn" id="voiceExpJson">export history JSON</button><span class="mut" id="voiceEngine" style="margin-left:8px"></span>';
+      var hist=host.querySelector("#voiceHist"); if(hist&&hist.parentNode) hist.parentNode.insertBefore(row,hist); else host.appendChild(row);
+      voiceEngineStatus();
+    }
+    var hb=document.getElementById("voiceHist"); if(hb){ var rows=hb.querySelectorAll(".row");
+      for(var i=0;i<rows.length;i++){ if(!rows[i].querySelector("[data-vwav]")){ var b=document.createElement("button"); b.className="btn"; b.setAttribute("data-vwav",String(i)); b.textContent="wav"; rows[i].appendChild(b); } } }
+  }catch(e){}
+}
+document.addEventListener("click", function(e){
+  try{
+    var t2=e.target; if(!t2||!t2.closest) return;
+    if(t2.closest("#voiceWav")){ var src=document.getElementById("voiceSrc"); var tx=src?(src.value||"").trim():""; if(!tx){ toast("type text first","err"); return; } voiceDownload(tx,(window.S&&S.role)||"preview"); return; }
+    if(t2.closest("#voiceExpMd")){ voiceExportHist("md"); return; }
+    if(t2.closest("#voiceExpJson")){ voiceExportHist("json"); return; }
+    var w=t2.closest("[data-vwav]"); if(w){ var h=voiceHist(); var it=h[+w.getAttribute("data-vwav")]; if(it) voiceDownload(it.text||"",it.role||"row"); return; }
+  }catch(e){}
+});
 bind(); probeServer();
 </script>
 </body>

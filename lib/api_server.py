@@ -524,6 +524,39 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return {}
     def do_GET(self):
+        if self.path.startswith("/api/voice/wav"):
+            try:
+                import subprocess, tempfile as _tf, os as _os
+                from urllib.parse import urlparse, parse_qs
+                q = parse_qs(urlparse(self.path).query)
+                text = (q.get("text", [""])[0] or "")[:600]
+                if not text.strip():
+                    self.send_response(400); self.send_header("Content-Type", "application/json"); self.end_headers()
+                    self.wfile.write(b'{"error":"text: required"}'); return
+                tf = _tf.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8"); tf.write(text); tf.close()
+                wf = _tf.NamedTemporaryFile("w", suffix=".wav", delete=False); wf.close()
+                cmd = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('" + wf.name.replace("\\", "/") + "'); $s.Speak([IO.File]::ReadAllText('" + tf.name.replace("\\", "/") + "')); $s.Dispose()"
+                r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], timeout=25, capture_output=True)
+                data = b""
+                try:
+                    with open(wf.name, "rb") as fh: data = fh.read()
+                finally:
+                    for p in (tf.name, wf.name):
+                        try: _os.remove(p)
+                        except Exception: pass
+                if r.returncode != 0 or len(data) < 100:
+                    self.send_response(500); self.send_header("Content-Type", "application/json"); self.end_headers()
+                    self.wfile.write(b'{"error":"voice render failed on host"}'); return
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Disposition", "attachment; filename=stratofly-voice.wav")
+                self.end_headers(); self.wfile.write(data)
+            except Exception as e:
+                self.send_response(500); self.send_header("Content-Type", "application/json"); self.end_headers()
+                self.wfile.write(('{"error":"voice: ' + str(e).replace('"', "'") + '"}').encode())
+            return
+
         try:
             p = self.path
             if p == "/" or p.startswith("/index") or p.startswith("/app"):
