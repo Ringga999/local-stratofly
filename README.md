@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="lib/static/brand/logo.png" alt="Stratofly logo" width="240">
+</p>
+
 # Stratofly — local-first multi-agent orchestration (early-stage)
 
 One crew, every free API. Python stdlib server + vanilla JS UI. No frameworks, no build step.
