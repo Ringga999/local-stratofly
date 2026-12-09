@@ -605,6 +605,40 @@ window.addEventListener("load", function(){
     if(!document.getElementById("sfStageLabel")){ var h2=document.querySelector("header"); if(h2){ var d=document.createElement("span"); d.id="sfStageLabel"; d.className="mut"; d.style.cssText="margin-left:10px;font-size:10px"; d.textContent="early-stage · full release Jan 2027"; h2.appendChild(d); } }
   }catch(e){}
 });
+window.addEventListener("load", function(){
+  var n=0;
+  var iv=setInterval(function(){
+    n++;
+    try{
+      var top=null; var cards=document.querySelectorAll(".card");
+      for(var i=0;i<cards.length;i++){ if(/TOP AGENTS BY EVENTS/i.test((cards[i].textContent||"").slice(0,60))){ top=cards[i]; break; } }
+      var host=null;
+      if(top){ host=top.parentNode; console.info("sfRow stage: top found"); }
+      else { host=document.querySelector(".wrap"); console.info("sfRow stage: top NOT found, fallback to page end"); }
+      if(!host){ if(n>25) clearInterval(iv); return; }
+      var row=document.getElementById("sfSocialRow");
+      if(!row && top){ row=document.createElement("div"); row.id="sfSocialRow"; row.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;margin-top:14px"; host.insertBefore(row, top); row.appendChild(top); console.info("sfRow stage: row created"); }
+      if(!row) row=host;
+      var c1=document.getElementById("sfConnectCard");
+      if(!c1){ c1=document.createElement("div"); c1.className="card"; c1.id="sfConnectCard";
+        c1.innerHTML='<h2>Connect social media</h2><div class="mut" style="font-size:11px">Link accounts for draft-first posting. Real OAuth arrives Jan 2027; links here are SIMULATED, stored on this device only.</div><div class="row" style="margin:8px 0"><select id="sfPlat"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>Telegram</option><option>GitHub</option></select><input id="sfHandle" placeholder="@handle / bot name" style="flex:1"><button class="btn btn-primary" id="sfLink">Link</button></div><button class="btn" id="sfOpenSet">Open connect settings</button>';
+        row.appendChild(c1); console.info("sfRow stage: c1 created");
+        c1.querySelector("#sfLink").onclick=function(){ var pl=c1.querySelector("#sfPlat").value; var hd=(c1.querySelector("#sfHandle").value||"").trim();
+          if(!hd){ toast("handle required","err"); return; }
+          var ls=sfLinks(); for(var k=0;k<ls.length;k++){ if(ls[k].platform===pl&&ls[k].handle===hd){ toast("already linked","err"); return; } }
+          ls.push({platform:pl,handle:hd,ts:new Date().toISOString(),mode:"simulate"}); sfSave(ls);
+          c1.querySelector("#sfHandle").value=""; renderSfLinks(); toast("linked (simulate): "+pl+" "+hd,"ok"); };
+        c1.querySelector("#sfOpenSet").onclick=function(){ act("open-settings"); setTimeout(function(){ var s=document.getElementById("sfSetSection")||document.getElementById("sfPlatStatus"); if(s) s.scrollIntoView({block:"center"}); },150); };
+      }
+      var c2=document.getElementById("sfLinkedCard");
+      if(!c2){ c2=document.createElement("div"); c2.className="card"; c2.id="sfLinkedCard";
+        c2.innerHTML='<h2>Linked accounts</h2><div id="sfLinkedBody" class="mut">none yet</div>'; row.appendChild(c2); console.info("sfRow stage: c2 created"); }
+      renderSfLinks();
+      clearInterval(iv);
+    }catch(e){ console.warn("sfRow stage error:", e); }
+    if(n>25) clearInterval(iv);
+  },400);
+});
 function grid(){var hs=document.querySelectorAll('h2');for(var i=0;i<hs.length;i++){if(/Live Crew/i.test(hs[i].textContent)){var c=hs[i].closest('.card')||hs[i].parentElement;return c.querySelector('.grid')||hs[i].nextElementSibling;}}return null;}
 var ROLE={};
 function roles(){fetch('/api/state').then(function(r){return r.json();}).then(function(s){(s.agents||[]).forEach(function(a){ROLE[a.id]=a.role;});}).catch(function(){});}
