@@ -987,7 +987,7 @@ function voiceSaveCfg(c){ try{ localStorage.setItem("sf_voice_cfg", JSON.stringi
 function voiceHist(){ try{ return JSON.parse(localStorage.getItem("sf_voice_hist")||"[]"); }catch(e){ return []; } }
 function voiceSaveHist(h){ try{ localStorage.setItem("sf_voice_hist", JSON.stringify(h.slice(0,20))); }catch(e){} }
 function voiceHistHtml(h){ if(!h.length) return '<span class="mut">no previews yet</span>';
-  return h.map(function(x,i){ return '<div class="row" style="margin:4px 0"><button class="btn" data-vrep="'+i+'">replay</button><b>'+esc(x.role||"")+'</b><span class="mut">'+esc((x.text||"").slice(0,60))+'</span><span class="micro">'+esc(x.ts||"")+'</span><button class="btn btn-danger" data-vdel="'+i+'">x</button></div>'; }).join(""); }
+  return h.map(function(x,i){ return '<div class="row" style="margin:4px 0"><button class="btn" data-vrep="'+i+'">replay</button><b>'+esc(x.role||"")+'</b><span class="mut">'+esc((x.text||"").slice(0,60))+'</span><span class="micro">'+esc(x.ts||"")+'</span><button class="btn" data-vwav="'+i+'">download</button><button class="btn btn-danger" data-vdel="'+i+'">x</button></div>'; }).join(""); }
 function fillVoiceSel(){ var sel=document.getElementById("voiceSel"); if(!sel||sel.__filled) return; sel.__filled=1;
   var doFill=function(){ var vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; var cfg=voiceCfg();
     sel.innerHTML=vs.map(function(v,i){ return '<option value="'+i+'"'+(v.name===cfg.voice?' selected':'')+'>'+esc(v.name)+" ("+esc(v.lang)+")</option>"; }).join("")||'<option>no OS voices</option>'; };
@@ -1068,7 +1068,7 @@ function voiceDecorate(){
       voiceEngineStatus();
     }
     var hb=document.getElementById("voiceHist"); if(hb){ var rows=hb.querySelectorAll(".row");
-      for(var i=0;i<rows.length;i++){ if(!rows[i].querySelector("[data-vwav]")){ var b=document.createElement("button"); b.className="btn"; b.setAttribute("data-vwav",String(i)); b.textContent="wav"; rows[i].appendChild(b); } } }
+      for(var i=0;i<rows.length;i++){ if(!rows[i].querySelector("[data-vwav]")){ var b=document.createElement("button"); b.className="btn"; b.setAttribute("data-vwav",String(i)); b.textContent="download"; rows[i].appendChild(b); } } }
   }catch(e){}
 }
 document.addEventListener("click", function(e){
