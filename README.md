@@ -11,7 +11,7 @@ One crew, every free API. Python stdlib server + vanilla JS UI. No frameworks, n
 | URL | What |
 |---|---|
 | `/` | Control room: live crew, telemetry, activity, add agent, command crew, memory teaser, Concordium verify |
-| `/work` | Workbench: 101 role workspaces (gate modules, Chat, Guide, Packs, Flow, Roles gallery, Audit, Settings), growth ledger + reconcile dryrun |
+| `/work` | Workbench: 101 role workspaces (gate modules, Chat, Guide, Packs, Flow, Voice tab, Audit, Settings), growth ledger + reconcile dryrun |
 | `/memory` | Sepolia/local memory: mode & signer, checkpoints, Merkle verify, Etherscan proofs |
 | `/ccd` | Concordium identity: register/pin/verify (user-signed only) |
 
@@ -28,4 +28,9 @@ One crew, every free API. Python stdlib server + vanilla JS UI. No frameworks, n
 - Free-tier caps enforced server-side (field-named 400s, 500-row cap, 8KB POST cap).
 
 ## Verify
-`python lib/smoke.py` (health, roles catalog 101, static configs 200, dryrun 400/200, POST cap 413).
+`python lib/smoke.py` (health, roles catalog 101, static configs 200, quota 400, POST cap 413).
+
+## Platform notes
+
+- **Voice download (WAV):** requires a Windows host (server-side System.Speech synthesizer). The live OS preview in the Voice tab works on all platforms via browser `speechSynthesis`.
+- **On-chain memory anchoring:** optional. `mode=local` is the default; `mode=hybrid` performs user-signed Concordium transactions only, never automatic writes.

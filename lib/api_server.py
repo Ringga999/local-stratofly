@@ -545,8 +545,10 @@ class Handler(BaseHTTPRequestHandler):
                         try: _os.remove(p)
                         except Exception: pass
                 if r.returncode != 0 or len(data) < 100:
-                    self.send_response(500); self.send_header("Content-Type", "application/json"); self.end_headers()
-                    self.wfile.write(b'{"error":"voice render failed on host"}'); return
+                    import sys as _sys
+                    _win = _sys.platform == "win32"
+                    self.send_response(501 if not _win else 500); self.send_header("Content-Type", "application/json"); self.end_headers()
+                    self.wfile.write(('{"error":"' + ("voice/wav: Windows-only host (System.Speech required); live OS preview in Voice tab works on all platforms" if not _win else "voice render failed on host (System.Speech)") + '"}').encode()); return
                 self.send_response(200)
                 self.send_header("Content-Type", "audio/wav")
                 self.send_header("Content-Length", str(len(data)))
