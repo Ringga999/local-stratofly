@@ -14,6 +14,7 @@ from lib import memory, settings, model_kind, ask_handler, scheduler, mock
 from lib import onboard, persona, chain_relay, role_registry, plugin_manager
 from lib import growth
 from lib import concordium_read
+from lib import connectors
 from lib import ccd_adapter
 from lib import work_settings
 from config import REPORTS_DIR
@@ -670,6 +671,26 @@ class Handler(BaseHTTPRequestHandler):
                 ag = (q.get("agent") or [""])[0]
                 self._send_json({"ok": True, "source": "server",
                                  "settings": work_settings.load(ag) if ag else work_settings.load_all()})
+            elif p.startswith("/api/connectors/"):
+                import urllib.parse as _up2
+                q2 = _up2.parse_qs(_up2.urlparse(p).query)
+                r2 = p.split("/api/connectors/")[1].split("?")[0]
+                if r2 == "status":
+                    self._send_json({"ok": True, "connectors": connectors.status()})
+                elif r2 == "read":
+                    plat = (q2.get("platform") or [""])[0]
+                    qq = (q2.get("query") or [""])[0]
+                    try: lm = int((q2.get("limit") or ["5"])[0])
+                    except Exception: lm = 5
+                    res = connectors.read(plat, qq or None, lm)
+                    try:
+                        memory.log_event("connector", "working", "read", plat,
+                                         ("ok " if res.get("ok") else "err ") + str(len(res.get("items", []))), -1)
+                    except Exception:
+                        pass
+                    self._send_json(res)
+                else:
+                    self._send_json({"error": "not found"}, 404)
             elif p == "/health":
                 self._send_json({"status": "ok"})
             else:

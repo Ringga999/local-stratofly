@@ -392,7 +392,7 @@ boot();
       +'<div class="tele-box"><h3>Agents per role</h3>'+hbars(roles)+'</div>'
       +'<div class="tele-box"><h3>Activity volume</h3>'+spark(buckets)+'</div>'
       +'<div class="tele-box"><h3>Top agents by events</h3>'+hbars(perAgent)+'</div>'
-      +'<div class="tele-box" id="sfConnectCard"><h3>Connect social media</h3><div class="mut" style="font-size:11px">Draft-first linking; real OAuth Jan 2027. Links are SIMULATED, stored on this device.</div><div class="row" style="margin:8px 0"><select id="sfPlat"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>Telegram</option><option>GitHub</option></select><input id="sfHandle" placeholder="@handle / bot name" style="flex:1"><button class="btn btn-primary" id="sfLink">Link</button></div><button class="btn" id="sfOpenSet">Open connect settings</button></div>'
+      +'<div class="tele-box" id="sfConnectCard"><h3>Connect social media</h3><div class="mut" style="font-size:11px">Draft-first linking; real OAuth Jan 2027. Links are SIMULATED, stored on this device.</div><div class="row" style="margin:8px 0"><select id="sfPlat"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>Telegram</option><option>GitHub</option></select><input id="sfHandle" placeholder="@handle / bot name" style="flex:1"><button class="btn btn-primary" id="sfLink">Link</button></div><div class="row" style="margin:8px 0;border-top:1px dashed var(--line);padding-top:8px"><select id="sfReadPlat"><option>hackernews</option><option>mastodon</option><option>rss</option><option>github</option><option>reddit</option></select><input id="sfReadQuery" placeholder="query / repo / feed url (optional)" style="flex:1"><button class="btn" id="sfRead">Read (public)</button></div><div id="sfReadOut" class="mut" style="font-size:11px;max-height:150px;overflow:auto"></div><button class="btn" id="sfOpenSet">Open connect settings</button></div>'
       +'<div class="tele-box" id="sfLinkedCard"><h3>Linked accounts</h3><div id="sfLinkedBody" class="mut">none yet</div></div>';
   }
   setTimeout(render,1500);setInterval(render,5000);
@@ -575,9 +575,11 @@ window.addEventListener("load", function(){
     if(n>25) clearInterval(iv);
   },400);
 });
-window.__sfDraft={handle:"",plat:"X"};
+window.__sfDraft={handle:"",plat:"X"};window.__sfReadDraft={plat:"hackernews",q:""};
 document.addEventListener("input", function(e){ try{ if(e.target&&e.target.id==="sfHandle") window.__sfDraft.handle=e.target.value; }catch(x){} });
 document.addEventListener("change", function(e){ try{ if(e.target&&e.target.id==="sfPlat") window.__sfDraft.plat=e.target.value; }catch(x){} });
+document.addEventListener("change", function(e){ try{ if(e.target&&e.target.id==="sfReadPlat") window.__sfReadDraft.plat=e.target.value; }catch(x){} });
+document.addEventListener("input", function(e){ try{ if(e.target&&e.target.id==="sfReadQuery") window.__sfReadDraft.q=e.target.value; }catch(x){} });
 document.addEventListener("click", function(e){
   try{
     var b=e.target; if(!b||!b.closest) return;
@@ -588,6 +590,15 @@ document.addEventListener("click", function(e){
       ls.push({platform:pl,handle:hd,ts:new Date().toISOString(),mode:"simulate"}); sfSave(ls);
       window.__sfDraft.handle=""; var inp=card.querySelector("#sfHandle"); if(inp) inp.value="";
       renderSfLinks(); toast("linked (simulate): "+pl+" "+hd,"ok"); return; }
+    if(b.closest("#sfRead")){ var rc=document.getElementById("sfConnectCard"); if(!rc) return;
+      var rp=(rc.querySelector("#sfReadPlat")||{}).value||"hackernews"; var rq=((rc.querySelector("#sfReadQuery")||{}).value||"").trim();
+      var out=document.getElementById("sfReadOut"); if(out) out.textContent="reading "+rp+"...";
+      fetch("/api/connectors/read?platform="+encodeURIComponent(rp)+(rq?"&query="+encodeURIComponent(rq):"")+"&limit=5")
+      .then(function(r){return r.json();}).then(function(j){ if(!out) return;
+        if(!j.ok){ out.innerHTML='<span class="badge" style="color:var(--red);border-color:var(--red)">'+esc(j.error||"read failed")+'</span>'; return; }
+        out.innerHTML=(j.items||[]).map(function(it){ return '<div class="evt"><b>'+esc((it.title||"").slice(0,80))+'</b>'+(it.url?' <a href="'+esc(it.url)+'" target="_blank" rel="noopener">open</a>':'')+'<div class="mut">'+esc(it.source||"")+'</div></div>'; }).join("")||'<span class="mut">empty (jujur: tidak ada item)</span>';
+      }).catch(function(e){ if(out) out.textContent="read error: "+e.message; });
+      return; }
     if(b.closest("#sfOpenSet")){ act("open-settings"); setTimeout(function(){ var s=document.getElementById("sfSetSection")||document.getElementById("sfPlatStatus"); if(s) s.scrollIntoView({block:"center"}); },150); return; }
     var u=b.closest("[data-sfunlink]"); if(u){ var idx=+u.getAttribute("data-sfunlink"); var ls2=sfLinks(); var it=ls2[idx];
       if(it&&confirm("Unlink "+it.platform+" "+it.handle+"?")){ ls2.splice(idx,1); sfSave(ls2); renderSfLinks(); toast("unlinked","ok"); } return; }
@@ -597,7 +608,7 @@ window.addEventListener("load", function(){
   try{
     var tg=document.getElementById("teleGrid"); if(!tg) return;
     var sync=function(){ try{ var inp=document.getElementById("sfHandle"); if(inp&&inp.value!==window.__sfDraft.handle) inp.value=window.__sfDraft.handle;
-      var sel=document.getElementById("sfPlat"); if(sel&&sel.value!==window.__sfDraft.plat) sel.value=window.__sfDraft.plat;
+      var sel=document.getElementById("sfPlat"); if(sel&&sel.value!==window.__sfDraft.plat) sel.value=window.__sfDraft.plat; var rs=document.getElementById("sfReadPlat"); if(rs&&rs.value!==window.__sfReadDraft.plat) rs.value=window.__sfReadDraft.plat; var rq2=document.getElementById("sfReadQuery"); if(rq2&&rq2.value!==window.__sfReadDraft.q) rq2.value=window.__sfReadDraft.q;
       renderSfLinks(); }catch(x){} };
     sync();
     new MutationObserver(function(){ setTimeout(sync,0); }).observe(tg,{childList:true});
