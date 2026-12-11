@@ -47,6 +47,13 @@ satu sumber kebenaran fungsi, dan jejak audit untuk setiap interaksi.
   fallback MEMO_HASH 32-byte via payment self; verifikasi via Horizon; tx hashes/contract ID untuk juri.
   Aturan tanggal: commit Stellar >= 14 Des 2026 (only work during submission period scored).
 
+### 6.1 Endpoint Stellar terkunci (probe 11 Des; bukti nslookup 8.8.8.8/1.1.1.1 + curl)
+- HORIZON_URL default: https://horizon-testnet.stellar.org (resolve ELB stellar002-prd-horizon-testnet2; HTTP 200).
+- FRIENDBOT: https://friendbot.stellar.org (HTTP 400 untuk alamat dummy = layanan hidup).
+- PESIUN: horizon-testnet.stellar.net (NXDOMAIN global) -> dilarang dipakai; inilah alasan aturan configurable di bawah.
+- Aturan: adapter Stellar WAJIB membaca HORIZON_URL/FRIENDBOT dari config/.env dengan default di atas; fallback chain documented (pola rss/mastodon); tidak ada hostname hardcode di kode.
+- Toolchain per 11 Des: rustc/cargo/soroban/stellar-sdk belum terpasang; instalasi hanya di dalam window 14-29 Des (aturan scoring).
+
 ## 7. Kejujuran & disclosure
 - Semua hasil simulate ber-chip SIMULATED; link "simulate" disebut di README/submission.
 - WIP/mock wajib dinyatakan (aturan Stellar: honest WIP > polished mystery; klaim tak terkonfirmasi = not done).
