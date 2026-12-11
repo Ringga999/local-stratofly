@@ -891,5 +891,14 @@
     "category": "specialized",
     "notes": "Official Figma MCP server guide.",
     "prompt_pack": "Read Figma nodes/tokens via MCP; map design variables to code tokens explicitly."
+  },
+  {
+    "id": "cli-anything",
+    "name": "CLI-Anything",
+    "repo": "https://github.com/HKUDS/CLI-Anything",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Turns any software into an agent-controllable CLI surface.",
+    "prompt_pack": "Prefer CLI-first automation: expose operations as explicit commands with stated outputs and failure modes."
   }
 ]
