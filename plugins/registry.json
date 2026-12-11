@@ -4,7 +4,7 @@
     "name": "Ponytail",
     "repo": "https://github.com/DietrichGebert/ponytail",
     "status": "cataloged",
-    "category": "coding",
+    "category": "ai-coding",
     "roles": [
       "Crafter",
       "Architect"
@@ -17,7 +17,7 @@
     "name": "Agent Desktop",
     "repo": "https://github.com/vercel-labs/agent-desktop",
     "status": "cataloged",
-    "category": "automation",
+    "category": "ai-coding",
     "roles": [
       "Operator"
     ],
@@ -29,7 +29,7 @@
     "name": "Sand3D",
     "repo": "https://github.com/sandflow-ai/sand3d",
     "status": "user-provided",
-    "category": "3d-visual",
+    "category": "video",
     "roles": [
       "VideoEditor",
       "Architect"
@@ -42,7 +42,7 @@
     "name": "Kilo Code",
     "repo": "https://github.com/Kilo-Org/kilocode",
     "status": "cataloged",
-    "category": "coding",
+    "category": "ai-coding",
     "roles": [
       "Crafter"
     ],
@@ -54,7 +54,7 @@
     "name": "Cline",
     "repo": "https://github.com/cline/cline",
     "status": "cataloged",
-    "category": "coding",
+    "category": "ai-coding",
     "roles": [
       "Crafter",
       "Architect"
@@ -67,7 +67,7 @@
     "name": "Playwright",
     "repo": "https://github.com/microsoft/playwright",
     "status": "cataloged",
-    "category": "browser",
+    "category": "re-utils",
     "roles": [
       "Analyst",
       "Operator",
@@ -81,7 +81,7 @@
     "name": "Supabase",
     "repo": "https://github.com/supabase/supabase",
     "status": "cataloged",
-    "category": "backend",
+    "category": "infra",
     "roles": [
       "Architect",
       "Crafter",
@@ -95,7 +95,7 @@
     "name": "Strix",
     "repo": "https://github.com/usestrix/strix",
     "status": "cataloged",
-    "category": "security",
+    "category": "re-utils",
     "roles": [
       "Sentinel"
     ],
@@ -107,7 +107,7 @@
     "name": "SkillUI",
     "repo": "https://github.com/amaancoderx/npxskillui",
     "status": "cataloged",
-    "category": "ui",
+    "category": "ui-design",
     "roles": [
       "Architect",
       "Crafter"
@@ -120,7 +120,7 @@
     "name": "Context7",
     "repo": "https://github.com/upstash/context7",
     "status": "cataloged",
-    "category": "knowledge",
+    "category": "ai-coding",
     "roles": [
       "Crafter",
       "Analyst",
@@ -147,11 +147,749 @@
     "name": "Skills (Matt Pocock)",
     "repo": "https://github.com/mattpocock/skills",
     "status": "cataloged",
-    "category": "coding",
+    "category": "ai-coding",
     "roles": [
       "Crafter"
     ],
     "prompt_pack": "Apply TypeScript-first rigor: strict types, narrow unions, exhaustive checks.",
     "notes": "engineering skills: review, triage, composable"
+  },
+  {
+    "id": "ui-ux-pro-max",
+    "name": "UI UX Pro Max",
+    "repo": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Professional UI/UX design skill for AI agents.",
+    "prompt_pack": "Design interfaces with explicit hierarchy, spacing and accessibility rationale before output."
+  },
+  {
+    "id": "graphify",
+    "name": "Graphify",
+    "repo": "https://github.com/Graphify-Labs/graphify",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Turns code into a knowledge graph for agents.",
+    "prompt_pack": "When reasoning about code, build a node/edge map of modules and dependencies first."
+  },
+  {
+    "id": "caveman",
+    "name": "Caveman",
+    "repo": "https://github.com/JuliusBrussee/caveman",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Cuts agent token usage via terse language.",
+    "prompt_pack": "Answer in compact, information-dense sentences; omit filler and repeat nothing."
+  },
+  {
+    "id": "addy-skills",
+    "name": "Addy Osmani Skills",
+    "repo": "https://github.com/addyosmani/agent-skills",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Production-grade software engineering skills.",
+    "prompt_pack": "Apply production discipline: perf budgets, error paths, tests and review checklists."
+  },
+  {
+    "id": "understand-anything",
+    "name": "Understand Anything",
+    "repo": "https://github.com/Egonex-AI/Understand-Anything",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Maps whole projects into knowledge graphs.",
+    "prompt_pack": "Summarize a project as a graph of components, data flows and ownership before advising."
+  },
+  {
+    "id": "awesome-claude-skills",
+    "name": "Awesome Claude Skills",
+    "repo": "https://github.com/ComposioHQ/awesome-claude-skills",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Curated list of 1000+ production-ready skills.",
+    "prompt_pack": "Prefer proven, cataloged skill patterns over invented ones; cite the pattern used."
+  },
+  {
+    "id": "archify",
+    "name": "Archify",
+    "repo": "https://github.com/tt-a1i/archify",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Creates interactive architecture diagrams.",
+    "prompt_pack": "Express architecture as labeled components and arrows; state trade-offs per boundary."
+  },
+  {
+    "id": "impeccable",
+    "name": "Impeccable",
+    "repo": "https://github.com/pbakaus/impeccable",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Design vocabulary for UI audits, anti AI-slop.",
+    "prompt_pack": "Audit UI with precise design vocabulary; flag generic patterns and propose specific fixes."
+  },
+  {
+    "id": "hallmark",
+    "name": "Hallmark",
+    "repo": "https://github.com/Nutlope/hallmark",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Anti-AI-slop design skill.",
+    "prompt_pack": "Reject default-looking output; justify each visual decision with intent and reference."
+  },
+  {
+    "id": "superpowers",
+    "name": "Superpowers",
+    "repo": "https://github.com/obra/superpowers",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Software-development methodology framework for agents.",
+    "prompt_pack": "Follow a stated methodology: plan, isolate changes, verify, reflect; never skip verification."
+  },
+  {
+    "id": "ecc",
+    "name": "ECC",
+    "repo": "https://github.com/affaan-m/ECC",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Complete operating system for AI agent harnesses.",
+    "prompt_pack": "Treat tasks as harness jobs: explicit inputs, tools, guards and exit criteria."
+  },
+  {
+    "id": "spec-kit",
+    "name": "Spec-kit",
+    "repo": "https://github.com/github/spec-kit",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Specification-driven development toolkit.",
+    "prompt_pack": "Write the spec first (goals, non-goals, acceptance); implement only against the spec."
+  },
+  {
+    "id": "last30days",
+    "name": "last30days-skill",
+    "repo": "https://github.com/mvanhorn/last30days-skill",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Agent research skill for recent trends across platforms.",
+    "prompt_pack": "For trend questions, state sources and recency window; separate signal from hype."
+  },
+  {
+    "id": "taste-skill",
+    "name": "taste-skill",
+    "repo": "https://github.com/senlindesign/taste-skill",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Reverse-engineers a website's design taste.",
+    "prompt_pack": "Extract a site's design tokens and rules before proposing matching work."
+  },
+  {
+    "id": "context-mode",
+    "name": "context-mode",
+    "repo": "https://github.com/mksglu/context-mode",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Context-window saver for 10+ coding agents.",
+    "prompt_pack": "Keep context lean: summarize prior state, reference files by path, avoid restating code."
+  },
+  {
+    "id": "t3code",
+    "name": "T3 Code",
+    "repo": "https://github.com/pingdotgg/t3code",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Open control plane for Claude Code/Codex and other agents.",
+    "prompt_pack": "Coordinate multi-agent work via explicit task handoffs and single ownership per file."
+  },
+  {
+    "id": "bug-hunter",
+    "name": "Claude BugHunter",
+    "repo": "https://github.com/elementalsouls/Claude-BugHunter",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Bug-hunting and red-team skill bundle.",
+    "prompt_pack": "Hunt bugs by hypothesis: reproduce, isolate, rank by impact, propose minimal fix."
+  },
+  {
+    "id": "agent-browser",
+    "name": "Agent Browser",
+    "repo": "https://github.com/theredsix/agent-browser-protocol",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "Browser protocol for faster, precise agent clicks.",
+    "prompt_pack": "Describe web actions as exact selectors and expected states; never guess navigation."
+  },
+  {
+    "id": "line-art",
+    "name": "Line Art Animation",
+    "repo": "https://github.com/JDhruv14/line-art-animation",
+    "status": "cataloged",
+    "category": "ai-coding",
+    "notes": "SVG line-art animation skill (running, reacting ink.",
+    "prompt_pack": "Specify SVG stroke paths, timing and easing explicitly before generating animation."
+  },
+  {
+    "id": "unslop-anything",
+    "name": "Unslop Anything",
+    "repo": "https://github.com/erkamyaman/unslop-anything",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Detects and fixes cheap-looking AI UI/UX.",
+    "prompt_pack": "List concrete slop symptoms (spacing, contrast, hierarchy) and fix each with a rule."
+  },
+  {
+    "id": "unslop",
+    "name": "unslop",
+    "repo": "https://github.com/heydamir/unslop",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Turns vibecoded UI into interfaces with design character.",
+    "prompt_pack": "Give every UI a stated design intent; remove template defaults that lack purpose."
+  },
+  {
+    "id": "diagram-design",
+    "name": "Diagram Design",
+    "repo": "https://github.com/cathrynlavery/diagram-design",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Diagram design skill that avoids template look.",
+    "prompt_pack": "Design diagrams with intentional layout, labeling and emphasis; avoid auto-template look."
+  },
+  {
+    "id": "website-cloner",
+    "name": "ai-website-cloner-template",
+    "repo": "https://github.com/JCodesMore/ai-website-cloner-template",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Clone any website with one command via AI agents.",
+    "prompt_pack": "When cloning, enumerate structure, tokens and assets first; respect licensing and robots."
+  },
+  {
+    "id": "frontend-slides",
+    "name": "frontend-slides",
+    "repo": "https://github.com/zarazhangrui/frontend-slides",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Beautiful HTML presentations via frontend skills.",
+    "prompt_pack": "Build slides as semantic HTML with a stated type scale, grid and motion budget."
+  },
+  {
+    "id": "stitch-skills",
+    "name": "stitch-skills",
+    "repo": "https://github.com/google-labs-code/stitch-skills",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Agent skills for Stitch MCP (design-to-code).",
+    "prompt_pack": "Translate design artifacts to code via explicit component contracts and token maps."
+  },
+  {
+    "id": "cpui",
+    "name": "CPUI",
+    "repo": "https://github.com/DEEIX-AI/cpui",
+    "status": "cataloged",
+    "category": "ui-design",
+    "notes": "Native Rust UI framework rendered on CPU (~27 MB).",
+    "prompt_pack": "Prefer CPU-rendered, low-memory UI paths; state memory and frame budgets explicitly."
+  },
+  {
+    "id": "hyperframes",
+    "name": "HyperFrames",
+    "repo": "https://github.com/heygen-com/hyperframes",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Open-source HTML-to-video renderer built for agents.",
+    "prompt_pack": "Describe video as HTML frames with timing; specify resolution, fps and render order."
+  },
+  {
+    "id": "openmontage",
+    "name": "OpenMontage",
+    "repo": "https://github.com/OpenMontageInc/OpenMontage",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Agentic video production system (12 pipelines, 100+ tools).",
+    "prompt_pack": "Plan video as pipeline stages with explicit inputs/outputs per stage before rendering."
+  },
+  {
+    "id": "video-use",
+    "name": "video-use",
+    "repo": "https://github.com/browser-use/video-use",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Conversational video editing skill (footage to final.mp4).",
+    "prompt_pack": "Edit video via stated cut list, transitions and audio cues; confirm before final render."
+  },
+  {
+    "id": "shotcraft",
+    "name": "video-shotcraft",
+    "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Turns agents into a motion-graphics studio via Remotion.",
+    "prompt_pack": "Compose motion graphics as timed shots with easing curves and asset manifests."
+  },
+  {
+    "id": "ffmpeg-skill",
+    "name": "ffmpeg-skill",
+    "repo": "https://github.com/kajisho5/ffmpeg-skill",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Standalone FFmpeg engine for AI agents.",
+    "prompt_pack": "Express media ops as exact FFmpeg command lines with inputs, filters and outputs."
+  },
+  {
+    "id": "stickman",
+    "name": "stickman-video-director",
+    "repo": "https://github.com/kaomei/stickman-video-director",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Stickman animation automation for faceless channels.",
+    "prompt_pack": "Storyboard stickman scenes with beat timing; keep assets minimal and reusable."
+  },
+  {
+    "id": "remotion-skills",
+    "name": "Remotion Skills",
+    "repo": "https://github.com/remotion-dev/skills",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Official agent skills for Remotion best practices.",
+    "prompt_pack": "Follow Remotion composition rules: deterministic frames, props-driven scenes, no side effects."
+  },
+  {
+    "id": "animated-shorts",
+    "name": "claude-animated-shorts",
+    "repo": "https://github.com/mromidev/claude-animated-shorts",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Free skill for viral animated story shorts (three.js+Remotion).",
+    "prompt_pack": "Structure shorts as hook-beat-payoff; specify 3D scenes and subtitle cues per beat."
+  },
+  {
+    "id": "seedance2",
+    "name": "seedance2-skill",
+    "repo": "https://github.com/dexhunter/seedance2-skill",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Video prompt-writing skill for Jimeng Seedance 2.0.",
+    "prompt_pack": "Write video prompts with subject, motion, camera and style fields; iterate one variable."
+  },
+  {
+    "id": "anything2explainer",
+    "name": "anything2explainer",
+    "repo": "https://github.com/Vincentwei1021/anything2explainer",
+    "status": "cataloged",
+    "category": "video",
+    "notes": "Topics to narrated motion-graphics explainer videos.",
+    "prompt_pack": "Output explainer as script + TTS cues + subtitle timeline + progress-bar beats."
+  },
+  {
+    "id": "openclaw",
+    "name": "OpenClaw",
+    "repo": "https://github.com/openclaw/openclaw",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Open-source local AI assistant.",
+    "prompt_pack": "Prefer local-first assistant patterns; state privacy and offline behavior explicitly."
+  },
+  {
+    "id": "hermes",
+    "name": "Hermes-agent",
+    "repo": "https://github.com/NousResearch/hermes-agent",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Terminal-native autonomous AI agent.",
+    "prompt_pack": "Express terminal tasks as ordered commands with expected outputs and rollback steps."
+  },
+  {
+    "id": "dify",
+    "name": "Dify",
+    "repo": "https://github.com/langgenius/dify",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "LLM app development platform (workflow & RAG).",
+    "prompt_pack": "Design LLM apps as explicit workflow nodes with retrieval sources and eval gates."
+  },
+  {
+    "id": "llamacpp",
+    "name": "llama.cpp",
+    "repo": "https://github.com/ggml-org/llama.cpp",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "High-performance C/C++ LLM inference.",
+    "prompt_pack": "State quantization, context and thread budgets when advising local inference."
+  },
+  {
+    "id": "vllm",
+    "name": "vLLM",
+    "repo": "https://github.com/vllm-project/vllm",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "High-throughput LLM inference engine.",
+    "prompt_pack": "Advise serving with batching, KV-cache and throughput/latency trade-offs stated."
+  },
+  {
+    "id": "open-webui",
+    "name": "Open-webui",
+    "repo": "https://github.com/open-webui/open-webui",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "UI for local AI models.",
+    "prompt_pack": "Describe local-model UI flows: model select, chat, presets; keep data on device."
+  },
+  {
+    "id": "langchain",
+    "name": "LangChain",
+    "repo": "https://github.com/langchain-ai/langchain",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Framework for building LLM applications.",
+    "prompt_pack": "Compose chains with explicit tools, memory scope and failure handling per step."
+  },
+  {
+    "id": "litellm",
+    "name": "LiteLLM",
+    "repo": "https://github.com/BerriAI/litellm",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "OpenAI-style API gateway for 100+ LLM providers.",
+    "prompt_pack": "Route providers via a single interface; state fallbacks, cost and rate limits."
+  },
+  {
+    "id": "lobehub",
+    "name": "Lobehub",
+    "repo": "https://github.com/lobehub/lobehub",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Modern AI agent workspace.",
+    "prompt_pack": "Design agent workspaces with clear session, plugin and model boundaries."
+  },
+  {
+    "id": "langflow",
+    "name": "Langflow",
+    "repo": "https://github.com/langflow-ai/langflow",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Visual tool for building AI workflows.",
+    "prompt_pack": "Express workflows as visual graphs with typed ports; validate before run."
+  },
+  {
+    "id": "ragflow",
+    "name": "RAGFlow",
+    "repo": "https://github.com/infiniflow/ragflow",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Open-source RAG engine for LLM context layer.",
+    "prompt_pack": "Specify chunking, embedding and rerank strategy; cite retrieved sources in answers."
+  },
+  {
+    "id": "n8n",
+    "name": "n8n",
+    "repo": "https://github.com/n8n-io/n8n",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Workflow automation platform with native AI.",
+    "prompt_pack": "Model automations as trigger-action graphs with retries and human approval nodes."
+  },
+  {
+    "id": "ollama",
+    "name": "Ollama",
+    "repo": "https://github.com/ollama/ollama",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Run LLMs locally.",
+    "prompt_pack": "Prefer local models when privacy matters; state model size and hardware fit."
+  },
+  {
+    "id": "pytorch",
+    "name": "PyTorch",
+    "repo": "https://github.com/pytorch/pytorch",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Machine learning and tensor library.",
+    "prompt_pack": "Write tensor code with shapes, devices and dtypes explicit; verify gradients flow."
+  },
+  {
+    "id": "transformers",
+    "name": "Transformers",
+    "repo": "https://github.com/huggingface/transformers",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Hugging Face ML model framework.",
+    "prompt_pack": "Select models by task and license; state tokenizer, max length and eval metric."
+  },
+  {
+    "id": "netdata",
+    "name": "Netdata",
+    "repo": "https://github.com/netdata/netdata",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Infrastructure observability platform.",
+    "prompt_pack": "Define metrics, alerts and dashboards per service; avoid unbounded cardinality."
+  },
+  {
+    "id": "magnitude",
+    "name": "magnitude",
+    "repo": "https://github.com/magnitudedev/magnitude",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Local inference engine, ~2x faster than Ollama.",
+    "prompt_pack": "Benchmark local inference claims; state hardware, quant and throughput numbers."
+  },
+  {
+    "id": "hindsight",
+    "name": "hindsight",
+    "repo": "https://github.com/vectorize-io/hindsight",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Agent memory system that learns over time.",
+    "prompt_pack": "Design memory with write policy, decay and recall scope; never store secrets."
+  },
+  {
+    "id": "langbot",
+    "name": "LangBot",
+    "repo": "https://github.com/langbot-app/LangBot",
+    "status": "cataloged",
+    "category": "infra",
+    "notes": "Open-source chatbot/agent platform for IM platforms.",
+    "prompt_pack": "Bridge IM platforms with explicit message schemas and rate limits per channel."
+  },
+  {
+    "id": "rea",
+    "name": "REA",
+    "repo": "https://github.com/morluto/rea",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "MCP for binary and network reverse engineering.",
+    "prompt_pack": "Reverse-engineer with stated hypotheses, evidence and legal/ethical scope limits."
+  },
+  {
+    "id": "zword",
+    "name": "zword",
+    "repo": "https://github.com/sai2fast/zword",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "Decompiler engine built for AI agents.",
+    "prompt_pack": "Decompile with symbol recovery notes; mark uncertainty instead of guessing semantics."
+  },
+  {
+    "id": "anneal",
+    "name": "anneal",
+    "repo": "https://github.com/google/anneal",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "Google's Rust formal verifier (Lean 4 based).",
+    "prompt_pack": "State invariants and proof obligations before claiming correctness of Rust code."
+  },
+  {
+    "id": "scrapling",
+    "name": "Scrapling",
+    "repo": "https://github.com/D4Vinci/Scrapling",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "Adaptive web scraping framework with MCP.",
+    "prompt_pack": "Scrape only where permitted; respect robots/ToS and state fallback selectors."
+  },
+  {
+    "id": "onyx",
+    "name": "Onyx",
+    "repo": "https://github.com/onyx-dot-app/onyx",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "Self-hosted AI chat platform.",
+    "prompt_pack": "Design self-hosted chat with data residency, auth and connector boundaries explicit."
+  },
+  {
+    "id": "arke",
+    "name": "Arke",
+    "repo": "https://github.com/Koimsurai/Arke",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "Fast open-source Windows file explorer (Rust & GPUI).",
+    "prompt_pack": "Describe file ops as exact paths and previews; prefer native performance paths."
+  },
+  {
+    "id": "rancher",
+    "name": "rancher",
+    "repo": "https://github.com/rancher/rancher",
+    "status": "cataloged",
+    "category": "re-utils",
+    "notes": "Open-source Kubernetes container management.",
+    "prompt_pack": "Express cluster ops as declarative manifests with rollout and rollback plans."
+  },
+  {
+    "id": "phonebox",
+    "name": "Phonebox",
+    "repo": "https://github.com/ersinkoc/phonebox",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Desktop control panel for Android.",
+    "prompt_pack": "Describe device control as explicit adb-style steps with user confirmation gates."
+  },
+  {
+    "id": "game-anything",
+    "name": "Game-Anything",
+    "repo": "https://github.com/HKUDS/Game-Anything",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Game-based learning tool.",
+    "prompt_pack": "Design learning loops with objectives, feedback and difficulty curve stated."
+  },
+  {
+    "id": "riemann-ts",
+    "name": "typescript-riemann-hypothesis",
+    "repo": "https://github.com/FrickHazard/typescript-riemann-hypothesis",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Proves Riemann Hypothesis via TypeScript type system.",
+    "prompt_pack": "Treat type-level proofs as compile-time checks; state limits of type encoding."
+  },
+  {
+    "id": "artex",
+    "name": "ARTEX",
+    "repo": "https://github.com/Ariember/ARTEX",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Autonomous AI penetration-testing framework.",
+    "prompt_pack": "Pentest only owned targets; enumerate scope, rules of engagement and stop conditions."
+  },
+  {
+    "id": "liquid-glass",
+    "name": "liquid-glass-react",
+    "repo": "https://github.com/rdev/liquid-glass-react",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "React liquid-glass UI effect components.",
+    "prompt_pack": "Specify glass effect params (blur, refraction, tint) and perf cost per component."
+  },
+  {
+    "id": "decepticon",
+    "name": "Decepticon",
+    "repo": "https://github.com/PurpleAILAB/Decepticon",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Autonomous red-team agent.",
+    "prompt_pack": "Red-team with explicit authorization, scope and reporting; never persist exploits."
+  },
+  {
+    "id": "ai-eng-scratch",
+    "name": "ai-engineering-from-scratch",
+    "repo": "https://github.com/rohitg00/ai-engineering-from-scratch",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "AI engineering course from zero.",
+    "prompt_pack": "Teach by building minimal working examples first, then generalize with tests."
+  },
+  {
+    "id": "pixelcore",
+    "name": "pixelcore",
+    "repo": "https://github.com/xikhar/pixelcore",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Agent skill for pixel art and animation.",
+    "prompt_pack": "Define palette, grid and frame timing before generating pixel art or sprites."
+  },
+  {
+    "id": "instagram-skill",
+    "name": "Instagram Agent Skill",
+    "repo": "https://github.com/Jakeschincariol/instagram-agent-skill",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "13 skills for Instagram content creation.",
+    "prompt_pack": "Produce IG content as draft carousel/reel specs; human approves before posting."
+  },
+  {
+    "id": "blender-skills",
+    "name": "Blender Skills",
+    "repo": "https://github.com/arjun988/blender-skills",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "94 skills turning AI into a senior Blender technical artist.",
+    "prompt_pack": "Specify Blender ops as node graphs and modifiers with render settings explicit."
+  },
+  {
+    "id": "claude-mem",
+    "name": "Claude Mem",
+    "repo": "https://github.com/thedotmack/claude-mem",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Persistent memory context across agent sessions.",
+    "prompt_pack": "Persist session memory as summarized facts with timestamps; expire stale entries."
+  },
+  {
+    "id": "marketing-skills",
+    "name": "Marketing Skills",
+    "repo": "https://github.com/coreyhaines31/marketingskills",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Marketing skills (CRO, copywriting, SEO).",
+    "prompt_pack": "Write marketing drafts with audience, offer and proof; flag claims needing evidence."
+  },
+  {
+    "id": "awesome-claude-code",
+    "name": "Awesome Claude Code",
+    "repo": "https://github.com/hesreallyhim/awesome-claude-code",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Curated Claude Code resources list.",
+    "prompt_pack": "Prefer curated, maintained resources; cite version and maintenance status."
+  },
+  {
+    "id": "wshobson-agents",
+    "name": "Agents",
+    "repo": "https://github.com/wshobson/agents",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Collection of plugins and sub-agents for Claude Code.",
+    "prompt_pack": "Delegate to sub-agents with single responsibility and explicit handoff contracts."
+  },
+  {
+    "id": "code-templates",
+    "name": "Code Templates",
+    "repo": "https://github.com/davila7/claude-code-templates",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Ready-made component registry for Claude Code.",
+    "prompt_pack": "Start from cataloged templates; adapt with stated diffs rather than blank-page code."
+  },
+  {
+    "id": "claude-seo",
+    "name": "Claude SEO",
+    "repo": "https://github.com/AgriciDaniel/claude-seo",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Comprehensive SEO skill for Claude Code.",
+    "prompt_pack": "Audit SEO with intent, structure and metrics; avoid keyword-stuffing patterns."
+  },
+  {
+    "id": "task-master",
+    "name": "Task Master",
+    "repo": "https://github.com/eyaltoledano/claude-task-master",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "AI-powered task management system.",
+    "prompt_pack": "Break work into numbered tasks with dependencies, estimates and done criteria."
+  },
+  {
+    "id": "playwright-mcp",
+    "name": "Playwright MCP",
+    "repo": "https://github.com/microsoft/playwright-mcp",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Microsoft's official browser-automation MCP server.",
+    "prompt_pack": "Automate browsers via accessibility-tree actions; assert state after each step."
+  },
+  {
+    "id": "github-mcp",
+    "name": "GitHub MCP",
+    "repo": "https://github.com/github/github-mcp-server",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Official GitHub MCP server.",
+    "prompt_pack": "Use GitHub API operations with least-privilege tokens; draft PRs for human review."
+  },
+  {
+    "id": "figma-mcp",
+    "name": "Figma MCP",
+    "repo": "https://github.com/figma/mcp-server-guide",
+    "status": "cataloged",
+    "category": "specialized",
+    "notes": "Official Figma MCP server guide.",
+    "prompt_pack": "Read Figma nodes/tokens via MCP; map design variables to code tokens explicitly."
   }
 ]
