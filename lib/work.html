@@ -476,6 +476,24 @@ function chatDecorate(){ var host=document.getElementById("chatBox"); if(!host) 
   var cc=document.getElementById("chatSelCount"); if(cc) cc.textContent=n?(n+" selected"):"";
   var sa=document.getElementById("chatSelAll"); if(sa) sa.textContent=(n&&n>=tot)?"deselect all":"select all";
   var ci=document.getElementById("chatIn"); if(ci&&S.suggest){ ci.value=S.suggest; S.suggest=""; } }
+function renderPacksView(el){
+  try{
+    var j=window.__packsJ||{plugins:[],enabled:{}}; var en=(j.enabled||{})[(window.S&&S.agent)||""]||[];
+    var q=(window.__packQ||"").toLowerCase();
+    var G=[["ai-coding","AI Coding & Agent Skills"],["ui-design","UI/UX & Design Tools"],["video","Video & Animation Generation"],["infra","AI Infrastructure & Deployment"],["re-utils","Reverse Engineering, Security & Utils"],["specialized","Specialized AI & Dev Tools"]];
+    var h='<div class="row"><input data-packq="1" placeholder="search packs..." value="'+esc(window.__packQ||"")+'" style="flex:1"></div>';
+    var shown=0;
+    G.forEach(function(g){
+      var items=(j.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
+      if(!items.length)return; shown+=items.length;
+      h+='<div class="micro" style="margin:10px 0 4px"><b>'+esc(g[1])+'</b> <span class="badge">'+items.length+'</span></div>';
+      h+=items.map(function(pl){var on=en.indexOf(pl.id)>=0;var link=pl.repo?' <a class="mono" href="'+esc(pl.repo)+'" target="_blank" rel="noopener">'+esc(pl.repo.replace("https://github.com/",""))+'</a>':'';return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+link+'</small></div><button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>';}).join("");
+    });
+    h+='<div class="mut" style="font-size:10px;margin-top:6px">'+shown+' shown / '+(j.plugins||[]).length+' cataloged · prompt-packs only, no third-party code executed</div>';
+    el.innerHTML=h;
+  }catch(e){ el.innerHTML='<div class="row"><div class="g"><small>packs render error</small></div></div>'; }
+}
+document.addEventListener("input",function(e){try{if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-packq")){window.__packQ=e.target.value;if(window.__packsEl)renderPacksView(window.__packsEl);}}catch(x){}});
 function renderNav(){
   $("nav").innerHTML = tabsForRole().map(function(t){
     var n = t[0]==="queue"? S.queue.filter(function(q){return q.status==="pending";}).length : (t[0]==="audit"? S.audit.length : "");
@@ -823,15 +841,8 @@ function renderExtraInner(v){
   }
   if(v==="packs"){
     $("roleuiTitle").textContent="Packs · @"+S.agent;
-    el.innerHTML='<div class="row"><div class="g"><small>loading packs…</small></div></div>';
-    jget("/api/plugins").then(function(p){ var en=(p.enabled||{})[S.agent]||[];
-      el.innerHTML='<div class="row" style="display:block"><b class="micro">Skill packs for this agent</b>'
-        +((p.plugins||[]).map(function(pl){ var on=en.indexOf(pl.id)>=0;
-          return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+'</small></div>'
-            +'<span class="chip '+(on?"ok":"skip")+'">'+(on?"ON":"OFF")+'</span>'
-            +'<button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>'; }).join("")||'<div class="row"><div class="g"><small>no packs cataloged</small></div></div>')
-        +'</div>';
-    }).catch(function(){ el.innerHTML='<div class="row"><div class="g"><small>packs unavailable (engine offline)</small></div></div>'; });
+    el.innerHTML='<div class="row"><div class="g"><small>loading packs...</small></div></div>';
+    fetch("/api/plugins").then(function(r){return r.json();}).then(function(j){ window.__packsJ=j; window.__packsEl=el; renderPacksView(el); }).catch(function(){ el.innerHTML='<div class="row"><div class="g"><small>packs unavailable (engine offline)</small></div></div>'; });
     return;
   }
   if(v.indexOf("mod:")===0){
