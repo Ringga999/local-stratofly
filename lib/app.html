@@ -519,19 +519,6 @@ function renderSfLinks(){
       ls.splice(i,1); sfSave(ls); renderSfLinks(); toast("unlinked","ok"); };
   });
 }
-function sfLinks(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } }
-function sfSave(a){ try{ localStorage.setItem("sf_social_links", JSON.stringify(a)); }catch(e){} }
-function renderSfLinks(){
-  var ls=sfLinks();
-  var html=ls.length?ls.map(function(x,i){ return '<div class="row" style="margin:4px 0"><b>'+esc(x.platform)+'</b> <span class="mono">'+esc(x.handle)+'</span> <span class="badge">simulate</span> <button class="btn btn-danger" data-sfunlink="'+i+'">unlink</button></div>'; }).join(""):'<span class="mut">none yet — link one on the left.</span>';
-  var b=document.getElementById("sfLinkedBody"); if(b) b.innerHTML=html;
-  var s=document.getElementById("sfSetList"); if(s) s.innerHTML=html;
-  Array.prototype.forEach.call(document.querySelectorAll("[data-sfunlink]"), function(btn){
-    btn.onclick=function(){ var i=+btn.getAttribute("data-sfunlink"); var ls=sfLinks(); var rm=ls[i]; if(!rm) return;
-      if(!confirm("Unlink "+rm.platform+" "+rm.handle+"?")){ return; }
-      ls.splice(i,1); sfSave(ls); renderSfLinks(); toast("unlinked","ok"); };
-  });
-}
 window.addEventListener("load", function(){
   try{ setTimeout(function(){ var t=document.getElementById("tourOk"); if(t&&t.parentNode) t.parentNode.remove(); },12000); }catch(e){}
   try{
