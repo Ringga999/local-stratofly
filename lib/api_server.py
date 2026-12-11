@@ -31,6 +31,22 @@ BRAIN_NAMES = ["WORKHORSE", "SPECIALIST", "LIFELINE"]
 ROLE_NAMES = role_registry.role_names()
 ALLOWED_AGENT = {"enabled", "autonomous", "cadence_hours", "brain", "division", "role", "killed"}
 
+def _sf_wire_connector_guard():
+    try:
+        from lib import connectors as _C
+        def _g():
+            try:
+                ags = (settings.load().get("agents") or {})
+                killed = sorted([k for k, v in ags.items() if bool((v or {}).get("killed"))])
+                if killed: return (False, "kill-switch active: " + ",".join(killed))
+                return (True, "")
+            except Exception:
+                return (False, "guard error")
+        _C.set_guard(_g)
+    except Exception:
+        pass
+_sf_wire_connector_guard()
+
 _MOCK_STOP = threading.Event()
 _MOCK_STOP.set()
 _MOCK_THREAD = None
