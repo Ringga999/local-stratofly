@@ -125,3 +125,10 @@ satu sumber kebenaran fungsi, dan jejak audit untuk setiap interaksi.
 4. **Kepemilikan file = tetangga tidur nyenyak** — dua sesi bekerja paralel tanpa konflik bila batas jelas.
 
 *Versi kontrak kini: v1.1 (13 Des 2026). Dokumen ini hidup dan akan di-update setiap kali status berubah; setiap update dicatat di jurnal sesi.*
+
+
+## 10. Amendemen v1.1 (13 Des 2026, Sesi 2)
+
+- **Kill aktif menolak semua lengan connector (termasuk read).** Saat kill-switch agen aktif, hook `_GUARD()` mengembalikan `(False, "kill-switch active: ...")` dan SEMUA panggilan connector (read, dryrun, execute) menolak dengan alasan jujur + audit `connector.refused.kill`. Perilaku resmi diverifikasi 11 Des (bukan bug); memperjuali butir guardrail §8.
+- **Audit mirror plugin toggle (server-side).** Route `POST /api/plugins/toggle` kini menulis `memory.log_event(agent, "audit", "packs.on|packs.off", plugin_id, ...)` setelah persist sukses, sehingga toggle dari dashboard DAN workbench tercatat di mirror SQLite yang sama. Gagal-audit tidak memblokir toggle (try/except menelan).
+- **Kepemilikan:** amendemen ini garapan Sesi 2; file kontrak tetap milik bersama dengan label commit per sesi.

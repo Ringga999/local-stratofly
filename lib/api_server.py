@@ -485,9 +485,16 @@ def _plugins():
     return plugin_manager.status()
 
 def _plugin_toggle(body):
-    return plugin_manager.toggle((body.get("agent_id") or "").strip(),
-                                 (body.get("plugin_id") or "").strip(),
-                                 bool(body.get("enabled")))
+    aid = (body.get("agent_id") or "").strip()
+    pid = (body.get("plugin_id") or "").strip()
+    on = bool(body.get("enabled"))
+    result = plugin_manager.toggle(aid, pid, on)
+    try:
+        if isinstance(result, dict) and result.get("ok"):
+            memory.log_event(aid or "plugin", "audit", "packs.on" if on else "packs.off", pid, "plugin toggle: " + pid + " -> " + ("ON" if on else "OFF"), -1)
+    except Exception:
+        pass
+    return result
 
 
 def _prepare_anchor(body):
