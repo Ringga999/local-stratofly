@@ -779,7 +779,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not aid or not tx:
                     self._send_json({"ok": False, "error": "missing agent or tx"}, 400); return
                 self._send_json(chain_relay.checkpoint_confirm(aid, tx))
-            elif p == "/api/memory/forget":
+            elif p.startswith("/api/memory/forget"):
                 import urllib.parse as _up4
                 ids = (_up4.parse_qs(_up4.urlparse(p).query).get("rowids") or [""])[0].split(",")
                 if not isinstance(ids, list) or len(ids) > 200:
