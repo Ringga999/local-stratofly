@@ -478,7 +478,7 @@ function chatDecorate(){ var host=document.getElementById("chatBox"); if(!host) 
   var ci=document.getElementById("chatIn"); if(ci&&S.suggest){ ci.value=S.suggest; S.suggest=""; } }
 function renderPacksView(el){
   try{
-    var j=window.__packsJ||{plugins:[],enabled:{}}; var en=(j.enabled||{})[(window.S&&S.agent)||""]||[];
+    var j=window.__packsJ||{plugins:[],enabled:{}}; var en=(j.enabled||{})[(window.S&&S.agent)||""]||[]; var roleNow=(window.S&&S.role)||"";
     var q=(window.__packQ||"").toLowerCase();
     var G=[["ai-coding","AI Coding & Agent Skills"],["ui-design","UI/UX & Design Tools"],["video","Video & Animation Generation"],["infra","AI Infrastructure & Deployment"],["re-utils","Reverse Engineering, Security & Utils"],["specialized","Specialized AI & Dev Tools"]];
     var h='<div class="row"><input data-packq="1" placeholder="search packs..." value="'+esc(window.__packQ||"")+'" style="flex:1"></div>';
@@ -487,7 +487,7 @@ function renderPacksView(el){
       var items=(j.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
       if(!items.length)return; shown+=items.length;
       h+='<div class="micro" style="margin:10px 0 4px"><b>'+esc(g[1])+'</b> <span class="badge">'+items.length+'</span></div>';
-      h+=items.map(function(pl){var on=en.indexOf(pl.id)>=0;var link=pl.repo?' <a class="mono" href="'+esc(pl.repo)+'" target="_blank" rel="noopener">'+esc(pl.repo.replace("https://github.com/",""))+'</a>':'';return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+link+'</small></div><button data-packview="'+esc(pl.id)+'">view pack</button><button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>';}).join("");
+      h+=items.map(function(pl){var on=en.indexOf(pl.id)>=0;var rec=roleNow&&((pl.roles||[]).indexOf(roleNow)>=0);var link=pl.repo?' <a class="mono" href="'+esc(pl.repo)+'" target="_blank" rel="noopener">'+esc(pl.repo.replace("https://github.com/",""))+'</a>':'';return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+link+(rec?' <b style="color:#8ce99a">· recommended for '+esc(roleNow)+'</b>':'')+'</small></div><button data-packview="'+esc(pl.id)+'">view pack</button><button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>';}).join("");
     });
     h+='<div class="mut" style="font-size:10px;margin-top:6px">'+shown+' shown / '+(j.plugins||[]).length+' cataloged · prompt-packs only, no third-party code executed</div>';
     el.innerHTML=h;
