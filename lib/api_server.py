@@ -826,6 +826,18 @@ class Handler(BaseHTTPRequestHandler):
                 s["updated"] = int(time.time())
                 work_settings.save(ag, s)
                 self._send_json({"ok": True, "settings": s})
+            elif p == "/api/plugins/add":
+                nm = (b.get("name") or "").strip(); cat = (b.get("category") or "").strip()
+                pk = (b.get("pack") or "").strip(); rp = (b.get("repo") or "").strip()
+                if len(nm) < 2 or len(nm) > 40: self._send_json({"ok": False, "error": "name must be 2-40 chars"}, 400); return
+                if len(pk) < 10 or pk > 500: self._send_json({"ok": False, "error": "pack must be 10-500 chars"}, 400); return
+                if cat not in ("ai-coding", "ui-design", "video", "infra", "re-utils", "specialized"): self._send_json({"ok": False, "error": "unknown category"}, 400); return
+                import re as _re
+                pid = "user-" + _re.sub(r"[^a-z0-9]+", "-", nm.lower()).strip("-")[:32]
+                d = settings.load(); ups = d.setdefault("user_packs", [])
+                if any(u.get("id") == pid for u in ups): self._send_json({"ok": False, "error": "pack name already exists"}, 400); return
+                ups.append({"id": pid, "name": nm, "repo": rp, "status": "user-defined", "category": cat, "notes": "user-defined pack (local only)", "prompt_pack": pk})
+                settings.save(d); self._send_json({"ok": True, "id": pid})
             elif p == "/api/plugins/toggle":
                 self._send_json(_plugin_toggle(b))
             else:

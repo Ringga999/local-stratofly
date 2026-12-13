@@ -8,9 +8,18 @@ REG_PATH = Path(__file__).resolve().parent.parent / "plugins" / "registry.json"
 
 def catalog():
     try:
-        return json.loads(REG_PATH.read_text(encoding="utf-8"))
+        base = json.loads(REG_PATH.read_text(encoding="utf-8"))
     except Exception:
-        return []
+        base = []
+    try:
+        ups = settings.load().get("user_packs") or []
+        have = {p.get("id") for p in base}
+        for u in ups:
+            if u.get("id") and u.get("id") not in have:
+                base.append(u); have.add(u.get("id"))
+    except Exception:
+        pass
+    return base
 
 def enabled_map():
     return settings.load().get("agent_plugins") or {}

@@ -222,7 +222,8 @@ var PLUG_GROUPS=[["ai-coding","AI Coding & Agent Skills"],["ui-design","UI/UX & 
 window.__plugQ="";window.__plugCat="all";
 function renderPlugins(){var boxes=document.querySelectorAll("#pluginsBox");if(!boxes.length)return;var sels=document.querySelectorAll("#plugAgent");var aid=sels.length?sels[0].value:"";for(var s=1;s<sels.length;s++){if(sels[s].value!==aid)sels[s].value=aid;}
 var en=(PLUG.enabled||{})[aid]||[];var q=(window.__plugQ||"").toLowerCase();var cat=window.__plugCat||"all";var roleNow="";try{var _ag=(STATE.agents||[]);for(var _q=0;_q<_ag.length;_q++){if(_ag[_q].id===aid){roleNow=_ag[_q].role||"";break;}}}catch(e){}
-var head='<div class="row" style="margin:6px 0"><input data-plug-search="1" placeholder="search plugins..." value="'+esc(window.__plugQ||"")+'" style="flex:1"><select data-plug-cat="1"><option value="all">all categories</option>'+PLUG_GROUPS.map(function(g){return '<option value="'+g[0]+'"'+(cat===g[0]?' selected':'')+'>'+esc(g[1])+'</option>';}).join("")+'</select></div>';
+var head='<div class="row" style="margin:6px 0"><input data-plug-search="1" placeholder="search plugins..." value="'+esc(window.__plugQ||"")+'" style="flex:1"><select data-plug-cat="1"><option value="all">all categories</option>'+PLUG_GROUPS.map(function(g){return '<option value="'+g[0]+'"'+(cat===g[0]?' selected':'')+'>'+esc(g[1])+'</option>';}).join("")+'</select></div>'
+    +'<div class="row" style="margin:8px 0 2px"><input data-upname="1" placeholder="pack name" style="flex:1"><select data-upcat="1"><option value="ai-coding">AI Coding & Agent Skills</option><option value="ui-design">UI/UX & Design Tools</option><option value="video">Video & Animation</option><option value="infra">AI Infra & Deployment</option><option value="re-utils">RevEng/Security/Utils</option><option value="specialized">Specialized AI & Dev</option></select></div><div class="row"><textarea data-uppack="1" placeholder="prompt pack (what the agent should always do)" style="flex:1;min-height:52px"></textarea></div><div class="row"><input data-uprepo="1" placeholder="repo url (optional)" style="flex:1"><button class="btn" data-upadd="1">add custom pack</button></div>';
 var body="";var shown=0;
 PLUG_GROUPS.forEach(function(g){ if(cat!=="all"&&cat!==g[0])return;
   var items=(PLUG.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
@@ -609,6 +610,20 @@ function sfShowPack(id){
   }catch(e){ if(window.toast) toast("preview error","err"); }
 }
 document.addEventListener("click", function(e){ try{ var b=e.target&&e.target.closest?e.target.closest("[data-packview]"):null; if(b){ sfShowPack(b.getAttribute("data-packview")); } }catch(x){} });
+document.addEventListener("click", function(e){
+  try{
+    var b=e.target&&e.target.closest?e.target.closest("[data-upadd]"):null; if(!b) return;
+    var nm=(document.querySelector("[data-upname]")||{}).value||""; var cat=(document.querySelector("[data-upcat]")||{}).value||"ai-coding";
+    var pk=(document.querySelector("[data-uppack]")||{}).value||""; var rp=(document.querySelector("[data-uprepo]")||{}).value||"";
+    fetch("/api/plugins/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:nm,category:cat,pack:pk,repo:rp})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(j&&j.ok){ if(window.toast) toast("custom pack added: "+j.id,"ok");
+          if(window.loadPlugins) loadPlugins();
+          if(window.__packsEl){ fetch("/api/plugins").then(function(r){return r.json();}).then(function(jj){ window.__packsJ=jj; renderPacksView(window.__packsEl); }); }
+        } else { if(window.toast) toast((j&&j.error)||"add failed","err"); }
+      }).catch(function(){ if(window.toast) toast("add failed","err"); });
+  }catch(x){}
+});
 function grid(){var hs=document.querySelectorAll('h2');for(var i=0;i<hs.length;i++){if(/Live Crew/i.test(hs[i].textContent)){var c=hs[i].closest('.card')||hs[i].parentElement;return c.querySelector('.grid')||hs[i].nextElementSibling;}}return null;}
 var ROLE={};
 function roles(){fetch('/api/state').then(function(r){return r.json();}).then(function(s){(s.agents||[]).forEach(function(a){ROLE[a.id]=a.role;});}).catch(function(){});}
