@@ -655,6 +655,7 @@ function boot(){
       log("agent.fallback","@"+S.agent,"-> "+known.id,"review"); S.agent=known.id; S.role=known.role||S.role; }
   }
   $("agentSel").innerHTML = S.agents.map(function(a){ return '<option value="'+esc(a.id)+'" '+(a.id===S.agent?"selected":"")+'>'+esc(a.id)+'</option>'; }).join("");
+  setTimeout(function(){ try{ if(!new URLSearchParams(location.search).get("agent")&&S.agents&&S.agents.length){ S.agent=S.agents[0].id; var s=$("agentSel"); if(s){ s.value=S.agent; if(s.onchange) s.onchange.call(s); } } }catch(e){} },0);
   $("roleBadge").textContent = S.role + (S.preview?" · preview":"");
   var meK=null; S.agents.forEach(function(a){ if(a.id===S.agent) meK=a; });
   S.killed = !!(meK && meK.killed);
