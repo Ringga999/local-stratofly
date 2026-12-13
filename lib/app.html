@@ -228,7 +228,7 @@ PLUG_GROUPS.forEach(function(g){ if(cat!=="all"&&cat!==g[0])return;
   var items=(PLUG.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
   if(!items.length)return; shown+=items.length;
   body+='<div class="micro" style="margin:10px 0 4px"><b>'+esc(g[1])+'</b> <span class="badge">'+items.length+'</span></div>';
-  body+=items.map(function(p){var on=en.indexOf(p.id)>=0;var link=p.repo?'<a class="mono" href="'+esc(p.repo)+'" target="_blank" rel="noopener">'+esc(p.repo.replace("https://github.com/",""))+'</a>':'<span class="mut">link pending - paste URL to catalog</span>';return '<div class="deleg-row"><div class="hd"><span class="tk"><b>'+esc(p.name)+'</b> <span class="badge">'+esc(p.status||"")+'</span></span><button class="btn '+(on?"btn-primary":"")+'" data-act="plug-toggle" data-id="'+esc(p.id)+'">'+(on?"ON":"OFF")+'</button></div><div class="mut" style="font-size:10px;margin-top:3px">'+link+' &middot; '+esc(p.notes||"")+'</div></div>';}).join("");});
+  body+=items.map(function(p){var on=en.indexOf(p.id)>=0;var link=p.repo?'<a class="mono" href="'+esc(p.repo)+'" target="_blank" rel="noopener">'+esc(p.repo.replace("https://github.com/",""))+'</a>':'<span class="mut">link pending - paste URL to catalog</span>';return '<div class="deleg-row"><div class="hd"><span class="tk"><b>'+esc(p.name)+'</b> <span class="badge">'+esc(p.status||"")+'</span></span><button class="btn" data-packview="'+esc(p.id)+'">view pack</button><button class="btn '+(on?"btn-primary":"")+'" data-act="plug-toggle" data-id="'+esc(p.id)+'">'+(on?"ON":"OFF")+'</button></div><div class="mut" style="font-size:10px;margin-top:3px">'+link+' &middot; '+esc(p.notes||"")+'</div></div>';}).join("");});
 var html=head+(body||'<span class="mut">no plugins match your search</span>')+'<div class="mut" style="font-size:10px;margin-top:6px">'+shown+' shown / '+(PLUG.plugins||[]).length+' cataloged &middot; prompt-packs only, no third-party code executed</div>';
 for(var b=0;b<boxes.length;b++){boxes[b].innerHTML=html;}}
 document.addEventListener("input",function(e){try{if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-plug-search")){window.__plugQ=e.target.value;renderPlugins();}}catch(x){}});
@@ -590,6 +590,25 @@ window.addEventListener("load", function(){
     new MutationObserver(function(){ sync(); }).observe(tg,{childList:true});
   }catch(x){}
 });
+function sfShowPack(id){
+  try{
+    var src=(window.PLUG&&PLUG.plugins&&PLUG.plugins.length)?PLUG:(window.__packsJ||{plugins:[]});
+    var p=null; var arr=src.plugins||[]; for(var i=0;i<arr.length;i++){ if(arr[i].id===id){ p=arr[i]; break; } }
+    if(!p){ if(window.toast) toast("pack not found","err"); return; }
+    var ov=document.getElementById("sfPackView");
+    if(!ov){ ov=document.createElement("div"); ov.id="sfPackView"; ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center";
+      ov.innerHTML='<div style="background:#0b0f14;border:1px solid #2a3441;border-radius:10px;max-width:640px;width:92%;max-height:80vh;overflow:auto;padding:16px"><div class="row" style="justify-content:space-between"><b id="sfPvName"></b><button class="btn" data-sfpv-close="1">close</button></div><div class="micro" id="sfPvMeta" style="margin:6px 0"></div><div class="mut" id="sfPvNotes" style="font-size:12px;margin:6px 0"></div><div class="micro" style="margin:10px 0 4px">PROMPT PACK (read-only; injected into persona when ON)</div><pre id="sfPvPack" style="white-space:pre-wrap;background:#111827;border:1px solid #2a3441;border-radius:8px;padding:10px;font-size:12px"></pre></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function(e){ if(e.target===ov||e.target.getAttribute&&e.target.getAttribute("data-sfpv-close")) ov.style.display="none"; });
+    }
+    ov.style.display="flex";
+    document.getElementById("sfPvName").textContent=p.name||p.id;
+    document.getElementById("sfPvMeta").innerHTML='<span class="badge">'+esc(p.category||"")+'</span> <span class="badge">'+esc(p.status||"")+'</span> '+(p.repo?'<a class="mono" href="'+esc(p.repo)+'" target="_blank" rel="noopener">'+esc(p.repo.replace("https://github.com/",""))+'</a>':'');
+    document.getElementById("sfPvNotes").textContent=p.notes||"";
+    document.getElementById("sfPvPack").textContent=p.prompt_pack||"(no prompt pack defined)";
+  }catch(e){ if(window.toast) toast("preview error","err"); }
+}
+document.addEventListener("click", function(e){ try{ var b=e.target&&e.target.closest?e.target.closest("[data-packview]"):null; if(b){ sfShowPack(b.getAttribute("data-packview")); } }catch(x){} });
 function grid(){var hs=document.querySelectorAll('h2');for(var i=0;i<hs.length;i++){if(/Live Crew/i.test(hs[i].textContent)){var c=hs[i].closest('.card')||hs[i].parentElement;return c.querySelector('.grid')||hs[i].nextElementSibling;}}return null;}
 var ROLE={};
 function roles(){fetch('/api/state').then(function(r){return r.json();}).then(function(s){(s.agents||[]).forEach(function(a){ROLE[a.id]=a.role;});}).catch(function(){});}
