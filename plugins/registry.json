@@ -28,14 +28,14 @@
     "id": "sand3d",
     "name": "Sand3D",
     "repo": "https://github.com/sandflow-ai/sand3d",
-    "status": "user-provided",
+    "status": "cataloged",
     "category": "video",
     "roles": [
       "VideoEditor",
       "Architect"
     ],
     "prompt_pack": "For 3D/visual tasks, specify scene graph, assets and render settings explicitly before generating output.",
-    "notes": "slug provided by captain, verify"
+    "notes": "3D/visual skill: specify scene graph, assets and render settings explicitly. Repo verified reachable 2026-12-13 (HTTP 200)."
   },
   {
     "id": "kilocode",
