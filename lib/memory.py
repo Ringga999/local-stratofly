@@ -52,6 +52,24 @@ def update_agent_state(agent, state, action, target, bubble, report_id=-1):
         con.execute("INSERT OR REPLACE INTO agent_state VALUES (?,?,?,?,?,?,?)",
                     (agent, state, action, target, bubble, report_id, time.time()))
 
+def list_entries(agent=None, limit: int = 50):
+    with _conn() as con:
+        if agent:
+            rows = con.execute("SELECT rowid, ts, agent, state, action, target, bubble, report_id "
+                               "FROM activity_log WHERE agent=? ORDER BY ts DESC LIMIT ?", (agent, limit)).fetchall()
+        else:
+            rows = con.execute("SELECT rowid, ts, agent, state, action, target, bubble, report_id "
+                               "FROM activity_log ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(zip(("rowid","ts","agent","state","action","target","bubble","report_id"), r)) for r in rows]
+
+def forget_entries(rowids):
+    ids = [int(r) for r in (rowids or []) if str(r).isdigit()]
+    if not ids: return 0
+    with _conn() as con:
+        n = con.execute("DELETE FROM activity_log WHERE rowid IN (" + ",".join("?"*len(ids)) + ")", ids).rowcount
+    log_event("system", "audit", "memory.forget", "rows", "count=" + str(n), -1)
+    return n
+
 def get_all_agent_states():
     with _conn() as con:
         rows = con.execute(

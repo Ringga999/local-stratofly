@@ -627,6 +627,13 @@ class Handler(BaseHTTPRequestHandler):
                 if "agent=" in p:
                     aid = p.split("agent=")[1].split("&")[0]
                 self._send_json(chain_relay.checkpoint_status(aid or "scout"))
+            elif p.startswith("/api/memory/entries"):
+                import urllib.parse as _up3
+                q3 = _up3.parse_qs(_up3.urlparse(p).query)
+                ag = (q3.get("agent") or [None])[0]
+                try: lm = int((q3.get("limit") or ["50"])[0])
+                except Exception: lm = 50
+                self._send_json({"ok": True, "entries": memory.list_entries(ag, min(lm, 500))})
             elif p == "/api/memory/status":
                 self._send_json(_memory_status())
             elif p == "/api/roles":
@@ -772,6 +779,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not aid or not tx:
                     self._send_json({"ok": False, "error": "missing agent or tx"}, 400); return
                 self._send_json(chain_relay.checkpoint_confirm(aid, tx))
+            elif p == "/api/memory/forget":
+                import urllib.parse as _up4
+                ids = (_up4.parse_qs(_up4.urlparse(p).query).get("rowids") or [""])[0].split(",")
+                if not isinstance(ids, list) or len(ids) > 200:
+                    self._send_json({"ok": False, "error": "rowids must be list (<=200)"}, 400); return
+                n = memory.forget_entries(ids)
+                self._send_json({"ok": True, "deleted": n})
             elif p == "/api/memory/mode":
                 self._send_json(_memory_mode(b))
             elif p.startswith("/api/ccd/"):

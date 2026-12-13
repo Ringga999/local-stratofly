@@ -35,8 +35,14 @@ iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-rad
 #ckCcdChips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style></head><body>
 <header><button class="btn" onclick="location.href='/'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
-<div class="tabs" id="tabs"><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
-<div class="wrap"><div id="paneMem" class="pane">
+<div class="tabs" id="tabs"><button class="tab" data-tab="browse">Browser &middot; forget</button><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
+<div class="wrap"><div id="paneBrowse" class="pane hidden">
+ <div class="card"><h2>Memory Browser &middot; read &amp; forget (local only)</h2>
+  <div class="mut" style="font-size:11px">Deleting local rows changes your Merkle root: previous on-chain checkpoints stop MATCHing until you re-anchor. Hashes already on-chain stay as history (tamper-evidence), they are never erased.</div>
+  <div class="row" style="margin:10px 0;gap:8px"><select id="brAgent" style="flex:1"><option value="">all agents</option></select><button class="btn" id="brRefresh">refresh</button><button class="btn btn-danger" id="brForget" disabled>Forget selected</button><span class="mut mono" id="brStatus"></span></div>
+  <table id="brTable"><thead><tr><th style="width:30px"><input type="checkbox" id="brAll"></th><th>ts</th><th>agent</th><th>state</th><th>action</th><th>target</th><th>bubble</th></tr></thead><tbody></tbody></table>
+ </div>
+</div><div id="paneMem" class="pane">
  <div class="card"><h2>Mode &amp; signer</h2><div class="mut" id="memStatus">checking...</div>
   <div class="row" style="margin-top:8px"><button class="btn" id="memToggle">mode: -</button><button class="btn" id="memRefresh">refresh</button><button class="btn" id="memSigner">signer: -</button><button class="btn" id="contractLink">View contract on Etherscan</button></div>
   <div class="mut" style="font-size:10px;margin-top:6px">Local always works. Hybrid adds Sepolia proof. Switching to hybrid never prompts your wallet by itself; anchoring is always your explicit choice.</div></div>
@@ -79,6 +85,19 @@ function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+" "
 function jpost(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
 function toast(m,k){var t=$("toast");t.textContent=m;t.className="toast show "+(k||"");setTimeout(function(){t.className="toast";},3200);}
 var MEM={},LASTTX="",AGENTS=[];
+function renderBrowse(){
+ var ag=(document.getElementById("brAgent")||{}).value||"";
+ var tb=document.getElementById("brTable"); if(!tb) return;
+ var tby=tb.querySelector("tbody"); tby.innerHTML="<tr><td colspan='7' class='mut'>loading...</td></tr>";
+ jget("/api/memory/entries?limit=100"+(ag?"&agent="+encodeURIComponent(ag):"")).then(function(j){
+  var rows=j.entries||[];
+  document.getElementById("brStatus").textContent=rows.length+" rows";
+  if(!rows.length){ tby.innerHTML="<tr><td colspan='7' class='mut'>no entries</td></tr>"; return; }
+  tby.innerHTML=rows.map(function(r){ var d=new Date((r.ts||0)*1000).toLocaleString();
+   return "<tr><td><input type='checkbox' class='brChk' value='"+r.rowid+"'></td><td class='mono'>"+esc(d)+"</td><td>"+esc(r.agent)+"</td><td>"+esc(r.state)+"</td><td>"+esc(r.action)+"</td><td>"+esc(r.target)+"</td><td>"+esc(r.bubble)+"</td></tr>"; }).join("");
+ }).catch(function(e){ tby.innerHTML="<tr><td colspan='7' class='mut'>err: "+esc(e.message)+"</td></tr>"; });
+}
+function updateForgetBtn(){ var n=document.querySelectorAll(".brChk:checked").length; var b=document.getElementById("brForget"); if(b){ b.disabled=!n; b.textContent=n?("Forget "+n):"Forget selected"; } }
 function switchTab(name){
  var tabs=document.querySelectorAll("#tabs .tab");
  for(var i=0;i<tabs.length;i++){ tabs[i].classList.toggle("active", tabs[i].getAttribute("data-tab")===name); }
@@ -87,6 +106,7 @@ function switchTab(name){
  for(var j=0;j<tabs.length;j++){ var tn=tabs[j].getAttribute("data-tab"); if(tn==="ccd"){ tabs[j].style.display=ccdOn?"":"none"; } if(tn==="set"&&!ccdOn&&name==="set"){ /* tetap boleh buka settings */ } }
  pm.classList.toggle("hidden", name!=="mem");
  pc.classList.toggle("hidden", !(name==="ccd"&&ccdOn));
+  var pb=document.getElementById("paneBrowse"); if(pb){ pb.classList.toggle("hidden", name!=="browse"); if(name==="browse"){ renderBrowse(); } }
  var ps=document.getElementById("paneSet"); if(ps){ ps.classList.toggle("hidden", name!=="set"); }
  if(name==="ccd"&&ccdOn){
    var fr=document.getElementById("ccdFrame");
@@ -115,6 +135,20 @@ function loadCcdSummary(){
 }
 (function(){ var tabs=document.querySelectorAll("#tabs .tab"); for(var i=0;i<tabs.length;i++){ tabs[i].onclick=function(){ switchTab(this.getAttribute("data-tab")); }; } var r=document.getElementById("ccdReload"); if(r) r.onclick=loadCcdSummary; })();
 function bridgeWalletNow(){ var fr=document.getElementById("ccdFrame"); if(!fr) return false; try{ if(window.concordium && fr.contentWindow){ fr.contentWindow.concordium=window.concordium; return true; } }catch(e){} return false; }
+(function(){
+ var ba=document.getElementById("brAgent"); if(ba){ ba.onchange=function(){ renderBrowse(); }; }
+ document.addEventListener("click", function(e){
+  var r=document.getElementById("brRefresh"); if(r&&e.target===r){ renderBrowse(); return; }
+  var a=document.getElementById("brAll"); if(a&&e.target===a){ document.querySelectorAll(".brChk").forEach(function(c){ c.checked=a.checked; }); updateForgetBtn(); return; }
+ });
+ document.addEventListener("change", function(e){ if(e.target&&e.target.classList&&e.target.classList.contains("brChk")) updateForgetBtn(); });
+ var bf=document.getElementById("brForget"); if(bf){ bf.onclick=function(){
+  var ids=Array.prototype.map.call(document.querySelectorAll(".brChk:checked"), function(c){ return +c.value; });
+  if(!ids.length) return;
+  if(!confirm("Forget "+ids.length+" local row(s)? This changes your Merkle root; re-anchor afterwards to restore MATCH.")) return;
+  jpost("/api/memory/forget?rowids="+ids.join(","), {}).then(function(j){ toast(j.ok?("forgotten: "+j.deleted):("forget failed: "+(j.error||"?")), j.ok?"ok":"err"); renderBrowse(); }).catch(function(e){ toast("forget err: "+e.message,"err"); });
+ }; }
+})();
 function renderSet(){
  var ccdOn = localStorage.getItem("sf_ccd_on")!=="0";
  var bs=document.getElementById("setSepolia"); var bc=document.getElementById("setCcd"); var nt=document.getElementById("setNote");
