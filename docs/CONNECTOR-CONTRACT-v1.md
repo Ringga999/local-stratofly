@@ -77,3 +77,51 @@ satu sumber kebenaran fungsi, dan jejak audit untuk setiap interaksi.
 - Token lane v1 (keputusan penulis: sprint ini atau Jan-2027).
 - Cleanup duplikat sfLinks/renderSfLinks (file sesi 2).
 - Probe toolchain Soroban (read-only) sebelum 14 Des.
+
+
+---
+
+## 11. Update v1.1 (13 Des 2026)
+
+*Status sesi 1: mesin tetap; katalog kemampuan + status pending disesuaikan; kerja paralel sesi 2 dihormati.*
+
+### 11.1 Pending sesi 1 yang **ditutup oleh sesi 2** (11 Des)
+
+| Item | Commit sesi 2 | Status kini |
+|---|---|---|
+| Kill-guard connector wiring ke kill store server-persisted | `d8569a1` | ✅ CLOSED (write lanes refuse saat kill aktif) |
+| Duplikat `sfLinks`/`sfSave`/`renderSfLinks` di app.html | `bfaab02` | ✅ CLOSED (dedupe rapi) |
+
+### 11.2 Fitur sesi 1 yang **baru mendarat** (13 Des)
+
+| Fitur | Commit sesi 1 | Isi |
+|---|---|---|
+| Memory Browser + Forget (dua langkah) | `c74c424` + `7de5639` | Tab Browser di `/memory`, rowid-based, audit mirror `memory.forget`, payload via query-string; kejujuran: hapus lokal mengubah root Merkle, hash di chain tetap sebagai sejarah; re-anchor setelah forget untuk restore MATCH |
+
+**Konsekuensi kontrak:** fungsi `memory.forget_entries(rowids)` kini menjadi bagian dari katalog kemampuan sesi 1. Audit event baru `system · audit · memory.forget · rows · count=N` adalah jejak jujur yang tidak bisa disembunyikan.
+
+### 11.3 Aturan kerja paralel sesi 1 & sesi 2 (berlaku sejak 11 Des)
+
+- **Label commit:** setiap commit sesi 1 wajib berpenanda `[Sesi 1]` dalam pesan.
+- **Kepemilikan file sesi 1:** `docs/*`, `lib/connectors.py`, `lib/mcp_server.py`, `lib/memory.py`, `lib/memory.html`, `contracts/stellar/*`, `lib/stellar_adapter.py`, repo jurnal.
+- **Kepemilikan file sesi 2:** `lib/app.html`, `lib/work.html`, kosmetik work-side, plugin catalog.
+- **Zona bersama** `lib/api_server.py`: dump-byte dulu, anchor unik, abort-safe, commit berlabel, dicatat di jurnal.
+- **Prinsip:** sesi tidak saling menginjak; bila perlu menyentuh file zona bersama, koordinasi via jurnal.
+
+### 11.4 Status pending baru (per 13 Des)
+
+| Item | Pemilik | Kapan |
+|---|---|---|
+| **Stellar S1–S5** (Soroban `stratofly_anchor` / MEMO_HASH fallback / tab Stellar di /memory / payment agent / README+video) | sesi 1 | **window 14–29 Des** (hanya kerja dalam window dinilai; toolchain kosong per probe 11 Des; endpoint `horizon-testnet.stellar.org` + `friendbot.stellar.org` sudah 200/400-alive) |
+| Token lane v1 (GitHub PAT / Mastodon PAT / Telegram bot token via `.env` + MCP tools membaca akun sendiri) | sesi 1 | keputusan penulis (sprint ini atau Jan-2027) |
+| OAuth popup + write approval-gated | keduanya | Jan-2027 (sesuai kontrak) |
+| Concordium winner announcement | penyelenggara | judging 10–11 Des sudah lewat; pantau dashboard/Discord |
+
+### 11.5 Pelajaran kontrak hari ini
+
+1. **Bug body-stream dua kali baca** → payload Forget dipindah ke query-string; pelajaran: bila dispatcher mengonsumsi body, cabang route jangan baca ulang.
+2. **Exact-match route vs query-string** → `startswith` bukan `==` saat payload menempel di URL.
+3. **Gate sebelum commit** bukan **commit sebelum gate** — doctrine dipulihkan.
+4. **Kepemilikan file = tetangga tidur nyenyak** — dua sesi bekerja paralel tanpa konflik bila batas jelas.
+
+*Versi kontrak kini: v1.1 (13 Des 2026). Dokumen ini hidup dan akan di-update setiap kali status berubah; setiap update dicatat di jurnal sesi.*
