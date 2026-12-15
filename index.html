@@ -1,0 +1,645 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stratofly - Control Room</title>
+<style>
+:root{--bg:#0B0D10;--card:#12151A;--card2:#171B21;--ink:#E6E9ED;--mut:#AEB7C2;--line:#232A33;
+--accent:#39C6C0;--accent-ink:#052422;--accent-soft:color-mix(in srgb, var(--accent) 7%, transparent);--green:#3FB950;--amber:#D29922;--grey:#6e7681;--blue:#58a6ff;--red:#F85149;
+--r:10px;--mono:ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;font:13px/1.55 system-ui,'Segoe UI',Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink);
+background-image:radial-gradient(1200px 400px at 50% -10%,var(--accent-soft),transparent)}
+::selection{background:color-mix(in srgb, var(--accent) 30%, transparent)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+header{padding:10px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+position:sticky;top:0;background:rgba(11,13,16,.85);backdrop-filter:blur(8px);z-index:5}
+header h1{font-size:15px;margin:0;display:flex;align-items:center;gap:8px;letter-spacing:.02em}
+header h1 svg{width:18px;height:18px;stroke:var(--accent)}
+header .tag{color:var(--mut);font-size:11px}
+.wrap{padding:18px;max-width:1240px;margin:0 auto;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px rgba(0,0,0,.25)}
+.card h2{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);margin:0 0 10px;font-weight:600}
+.full{grid-column:1/-1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:9px}
+.agent{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:5px;cursor:pointer;
+background:var(--card2);transition:border-color .15s,transform .15s}
+.agent:hover{border-color:var(--accent);transform:translateY(-1px)}
+.agent .nm{font-weight:600;font-size:13px}.agent .dv{color:var(--mut);font-size:10px}.agent .bb{font-size:10px;color:var(--mut);min-height:13px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;background:var(--grey)}
+.s-working .dot{background:var(--green)}.s-patrol .dot{background:var(--blue)}.s-alert .dot{background:var(--red)}
+.s-coffee .dot{background:var(--amber)}.s-idle .dot{background:var(--grey)}
+.row{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:10px}
+.btn{cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:6px;padding:4px 10px;font-size:11px;height:28px;transition:.15s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,[data-act]:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[data-act]{cursor:pointer}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;height:34px;font-size:12px;padding:7px 14px}
+.btn-primary:hover{background:#6fd8d3;color:var(--accent-ink)}
+.btn-danger{color:var(--red);border-color:rgba(248,81,73,.4)}
+.brain{border-left:3px solid var(--accent);padding:5px 9px;margin:5px 0;background:var(--accent-soft);border-radius:0 6px 6px 0;font-size:11px}
+.badge{font-size:9px;padding:1px 6px;border-radius:20px;border:1px solid var(--line);color:var(--mut)}
+.bar{height:6px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--green)}.bar.full i{background:var(--red)}
+.mut{color:var(--mut)}
+.mono{font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums}
+input,select,textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;margin:2px 0;font-size:12px}
+textarea{min-height:55px;resize:vertical}
+label{font-size:10px;color:var(--mut);display:block;margin-top:6px}
+.chk{display:flex;align-items:center;gap:5px}.chk input{width:auto;margin:0}
+.evt{font-size:10px;padding:3px 0;border-bottom:1px dashed var(--line);color:var(--mut)}.evt b{color:var(--ink)}
+.toast{position:fixed;right:16px;bottom:16px;max-width:320px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:11px;box-shadow:0 5px 20px rgba(0,0,0,.5);opacity:0;transform:translateY(7px);transition:.25s;z-index:9}
+.toast.show{opacity:1;transform:none}.toast.err{border-left-color:var(--red)}.toast.ok{border-left-color:var(--green)}
+.answer{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px;margin-top:7px;white-space:pre-wrap;word-break:break-word;font-size:12px;min-height:18px}
+.repolist{list-style:none;margin:0;padding:0}.repolist li{display:flex;gap:5px;align-items:center;margin:2px 0}
+.repolist li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.statusline{font-size:11px;margin:2px 0}.ok{color:var(--green)}.no{color:var(--red)}
+.dropdown{position:relative;display:inline-block}
+.dropdown-content{display:none;position:absolute;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:220px;box-shadow:0 6px 20px rgba(0,0,0,.5);z-index:10;padding:6px 0}
+.dropdown:hover .dropdown-content{display:block}
+.dropdown-content a{color:var(--ink);padding:6px 12px;text-decoration:none;display:block;font-size:11px}
+.dropdown-content a:hover{background:var(--bg)}.dropdown-content a small{color:var(--mut);display:block;font-size:9px;margin-top:1px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:20;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:640px;width:90%;max-height:85vh;overflow-y:auto;padding:18px}
+.modal h3{margin:0 0 10px;font-size:15px}.modal .close{float:right;cursor:pointer;font-size:18px;color:var(--mut)}
+.modal .close:hover{color:var(--ink)}
+.modal-section{margin:12px 0;padding:10px;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+.modal-section h4{margin:0 0 6px;font-size:10px;text-transform:uppercase;color:var(--mut);letter-spacing:.08em}
+.module-placeholder{padding:8px;background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;margin:6px 0;font-size:11px}
+.module-placeholder b{color:var(--accent)}
+.deleg-row{border:1px solid var(--line);border-radius:8px;padding:7px;margin:6px 0;font-size:11px}
+.deleg-row .hd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.deleg-row .tk{flex:1;color:var(--ink)}
+.deleg-row .ag{color:var(--accent);font-weight:600}.deleg-row .bad{color:var(--red)}
+.deleg-out{margin-top:6px;padding:6px;background:var(--card);border-radius:6px;white-space:pre-wrap;word-break:break-word;font-size:11px;min-height:14px;color:var(--mut)}
+/* Telemetry */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px;margin-bottom:12px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px}
+.kpi .v{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin-top:2px}
+.tele-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}#teleGrid{grid-template-columns:repeat(12,1fr)}#teleGrid>.tele-box{grid-column:span 3}#teleGrid>.tele-box:nth-child(5),#teleGrid>#sfConnectCard,#teleGrid>#sfLinkedCard{grid-column:span 4;min-height:300px}#sfReadOut{max-height:240px}@media(max-width:900px){#teleGrid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}#teleGrid>.tele-box{grid-column:auto}}
+.tele-box{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px}
+.tele-box h3{margin:0 0 8px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut)}
+.hbar{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:10px}
+.hbar .lbl{width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
+.hbar .tr{flex:1;height:6px;background:var(--line);border-radius:4px;overflow:hidden}
+.hbar .tr i{display:block;height:100%;background:var(--accent)}
+.hbar .n{font-family:var(--mono);width:24px;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:9px;color:var(--mut);margin-top:6px}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.tut-video{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px dashed var(--line);border-radius:8px;padding:12px}.tut-video svg{width:34px;height:34px;flex:none;color:var(--accent)}.tut-steps{margin:0;padding-left:18px;font-size:12px}.tut-steps li{margin:6px 0}.tut-steps b{color:var(--ink)}
+
+#ccdRead{--t:#39C6C0;--g:#10B981;--r:#EF4444;--a:#E8B44C;--b:#0EA5E9}
+#ccdRead .cr-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#ccdRead input,#ccdRead select{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 7px;font-size:12px}
+#ccdRead input:focus,#ccdRead select:focus{outline:none;border-color:var(--t)}
+#ccdRead .cr-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:10px;border:1px solid;margin:2px}
+#ccdRead .cr-chip.ok{color:var(--g);border-color:var(--g)}
+#ccdRead .cr-chip.bad{color:var(--r);border-color:var(--r)}
+#ccdRead .cr-chip.warn{color:var(--a);border-color:var(--a)}
+#ccdRead .cr-list{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+#ccdRead .cr-list::-webkit-scrollbar{width:8px}
+#ccdRead .cr-list::-webkit-scrollbar-thumb{background:var(--t);border-radius:8px}
+#ccdRead table{width:100%;border-collapse:collapse;font-size:12px}
+#ccdRead th{position:sticky;top:0;background:var(--card);text-align:left;padding:5px 8px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line)}
+#ccdRead td{padding:5px 8px;border-bottom:1px solid var(--line)}
+#ccdRead .cr-note{font-size:10px;color:var(--mut);margin-top:4px;line-height:1.5}
+</style><script src="./demo/seed.js"></script><script src="./demo/shim.js"></script></head><body>
+<header><h1><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>Stratofly</h1><span class="tag">control room &middot; one crew, every free API</span>
+<span class="tag" id="online">&#9679; connecting&#8230;</span>
+<button class="btn btn-primary" data-act="patrol">Run Patrol</button>
+<button class="btn" id="mockBtn" data-act="mock-toggle">Mock: OFF</button>
+<div class="dropdown"><button class="btn">Free APIs &#9662;</button><div class="dropdown-content" id="freeApisMenu"></div></div>
+<button class="btn" data-act="open-settings">Settings</button>
+<button class="btn" data-act="open-plugins">Plugins</button>
+<button class="btn" data-act="open-tutorial">Tutorial</button>
+           <button class="btn" onclick="location.href='/work'">Workspaces</button>
+           <button class="btn" id="connectWalletBtn" data-act="connect-wallet">Connect Wallet</button>
+           <span class="mono" id="walletStatus" style="margin-left:5px;font-size:10px;color:var(--mut)"></span>
+<span class="tag" id="clock"></span></header>
+<div class="wrap">
+ <div class="card full"><h2>Telemetry &middot; Crew Performance &amp; Statistics</h2><div class="kpis" id="teleKpis"></div><div class="tele-grid" id="teleGrid"></div></div>
+ <div class="card full"><h2>Live Crew &middot; Real State (click card for details)</h2><div class="grid" id="crewGrid"></div></div>
+ <div class="card"><h2>Onboard &middot; API Key</h2><div class="statusline" id="envStatus">checking&#8230;</div>
+   <label>NVIDIA NIM key (nvapi-...)</label><input type="password" id="apiKey" placeholder="paste key, then Save">
+   <button class="btn btn-primary" data-act="onboard">Save key</button>
+   <div class="mut" style="font-size:10px;margin-top:5px">Key written to .env (local, never committed). Free serverless at build.nvidia.com.</div></div>
+ <div class="card"><h2>Add Agent &middot; Role = Capability</h2><form id="addForm">
+     <label>id</label><input id="aId" placeholder="e.g. reviewer" required>
+     <label>division</label><input id="aDiv" placeholder="Engineering" value="General">
+     <label>role</label><select id="aRole"></select>
+     <label>brain</label><select id="aBrain"></select>
+     <label>cadence hours</label><input id="aCad" type="number" min="1" max="168" value="6">
+     <div class="chk"><input type="checkbox" id="aAuto" checked><label for="aAuto" style="margin:0">autonomous (ARMED)</label></div>
+     <button class="btn btn-primary" type="submit" style="margin-top:7px">Create agent</button></form></div>
+ <div class="card"><h2>Command the Crew &middot; Free Prompt</h2><form id="askForm">
+     <label>agent</label><select id="askAgent"></select>
+     <label>prompt</label><textarea id="askText" placeholder="e.g. Summarize the 3 newest open issues" required></textarea>
+     <button class="btn btn-primary" type="submit">Send</button></form>
+   <div class="answer mut" id="askOut">Response appears here&#8230;</div></div>
+ <div class="card"><h2>Brains &middot; Model-Kind Aware</h2><div id="brainsBox"></div></div>
+ <div class="card"><h2>Free-Tier Limits</h2><div id="limitsBox"></div></div>
+ <div class="card"><h2>Watched Repos</h2><ul class="repolist" id="reposBox"></ul>
+   <form id="repoForm" style="display:flex;gap:5px;margin-top:5px"><input id="repoAdd" placeholder="owner/name" style="flex:1"><button class="btn" type="submit">+ add</button></form></div>
+
+ <div class="card"><h2>Memory &middot; On-Chain Anchoring</h2>
+   <div class="statusline" id="memStatus">checking&#8230;</div>
+   <div class="row" style="margin-top:6px"><button class="btn btn-primary" onclick="location.href='/memory'">Open Memory page</button></div>
+   <div class="mut" style="font-size:10px;margin-top:5px">Mode, signer, checkpoints and Etherscan proof live on the dedicated Memory page. Two chains, two stories: Sepolia = memory; Concordium = identity.</div></div>
+ <div class="card full"><h2>Activity Feed</h2><div id="activityBox" class="mut">loading&#8230;</div></div>
+</div>
+<div class="modal-overlay" id="agentModal"><div class="modal">
+    <span class="close" data-act="close-modal">&times;</span>
+    <h3 id="modalTitle">Agent</h3>
+    <div id="modalBody"></div>
+    <div class="modal-section" id="solveSection" style="display:none">
+      <h4>Solve Complex Problem</h4>
+      <label>Project Overview / Big Idea</label><textarea id="solveOverview" placeholder="Describe your project or big idea in detail..." style="min-height:60px"></textarea>
+      <label>Goal (What do you want to achieve?)</label><textarea id="solveGoal" placeholder="e.g. Build an e-commerce platform with user auth..." style="min-height:40px"></textarea>
+      <label>Timeline / Constraints</label><textarea id="solveTimeline" placeholder="e.g. 3 months, limited budget, small team..." style="min-height:30px"></textarea>
+      <button class="btn btn-primary" data-act="run-solve" id="runSolveBtn" style="margin-top:8px">Run Solver</button>
+      <div class="answer mut" id="solveOut" style="margin-top:8px">Solver response will appear here...</div>
+    </div>
+    <div class="modal-section" id="delegateSection" style="display:none">
+      <h4>Delegation Board &middot; Solver proposed these sub-tasks</h4>
+      <div id="delegateBoard" class="mut">Run Solver to populate.</div>
+    </div>
+</div></div>
+<div class="modal-overlay" id="setModal"><div class="modal">
+<span class="close" data-act="close-settings">&times;</span>
+<h3>Settings</h3>
+<div class="modal-section"><h4>Accent color</h4><div class="row" id="accentRow"><button class="btn" data-act="set-accent" data-id="#39C6C0" title="Teal" aria-label="Teal" style="width:22px;height:22px;padding:0;border-radius:6px;background:#39C6C0"></button><button class="btn" data-act="set-accent" data-id="#0EA5E9" title="Blue" aria-label="Blue" style="width:22px;height:22px;padding:0;border-radius:6px;background:#0EA5E9"></button><button class="btn" data-act="set-accent" data-id="#10B981" title="Green" aria-label="Green" style="width:22px;height:22px;padding:0;border-radius:6px;background:#10B981"></button></div><div class="mut" style="font-size:10px;margin-top:5px">Applies live; saved on this device.</div></div>
+<div class="modal-section"><h4>Recall depth (memory_recall_k)</h4>
+<input type="number" id="setRecall" min="0" max="20" value="5">
+<button class="btn btn-primary" data-act="save-recall" style="margin-top:6px">Save</button></div>
+</div></div>
+<div class="modal-overlay" id="plugModal"><div class="modal">
+<span class="close" data-act="close-plugins">&times;</span>
+<h3>Skill Packs / Plugins</h3>
+<label>apply to agent</label><select id="plugAgent"></select>
+<div id="pluginsBox" class="mut" style="margin-top:6px">loading&#8230;</div>
+<div class="mut" style="font-size:10px;margin-top:5px">Skill packs shape an agent's persona. No third-party code is executed.</div>
+</div></div>
+<div class="modal-overlay" id="tutModal"><div class="modal">
+<span class="close" data-act="close-tutorial">&times;</span>
+<h3>Tutorial</h3>
+<div class="modal-section"><h4>Video walkthrough</h4>
+<div class="tut-video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke="none"/></svg>
+<div><b>Video coming soon</b><div class="mut">The recorded walkthrough is in production. Use the written quick-start below meanwhile.</div></div></div>
+<button class="btn" disabled title="Video not published yet" style="margin-top:8px">Play (soon)</button></div>
+<div class="modal-section"><h4>Quick start (written)</h4><ol class="tut-steps">
+<li><b>Onboard a key.</b> Paste your NVIDIA NIM key in Onboard &middot; API Key and Save. It is written to .env locally, never committed.</li>
+<li><b>Create an agent.</b> In Add Agent pick id, division, role and brain; keep autonomous armed so it patrols on its cadence.</li>
+<li><b>Command the crew.</b> Choose an agent and send a free prompt; the answer lands in the response panel.</li>
+<li><b>Shape persona with plugins.</b> Open Plugins, pick an agent, toggle skill packs ON. Packs only adjust persona; no third-party code runs.</li>
+<li><b>Anchor memory on-chain.</b> Keep Memory in hybrid mode; each ask anchors a hash to Sepolia. Click last tx to verify on Etherscan.</li>
+<li><b>Read telemetry.</b> The top panel shows crew KPIs, state distribution, per-division/role load and activity volume.</li>
+<li><b>Tune in Settings.</b> Set recall depth (how many recent memories an agent sees) and pick the accent color.</li>
+</ol></div>
+</div></div>
+<div class="card full" id="ccdRead" style="margin-top:14px"></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js" type="application/javascript" onerror="console.error('ethers CDN failed');toast('ethers CDN failed to load; check network','err');"></script>
+<script>
+function $(id){return document.getElementById(id);}
+function esc(s){s=String(s);var m={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"};var o="";for(var i=0;i<s.length;i++){o+=m[s[i]]||s[i];}return o;}
+async function jget(u){var r=await fetch(u);if(!r.ok)throw new Error(u+" -> "+r.status);return r.json();}
+async function jpost(u,body){var r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});return r.json();}
+function toast(msg,kind){var t=$("toast");t.textContent=msg;t.className="toast show "+(kind||"");setTimeout(function(){t.className="toast";},3000);}
+var CFG={roles:[],brains:{},agents:{},limits:{},repos:[]};var STATE={agents:[]};var __DELEG=[];var __SOLVER_ID="scout";
+async function loadSettings(){var s=await jget("/api/settings");try{var rr=await jget("/api/roles");CFG.roles=(rr.roles&&rr.roles.length)?rr.roles:Object.keys(s.roles||{});CFG.catalog=rr.catalog||{};}catch(e){CFG.roles=Object.keys(s.roles||{});}CFG.brains=s.brains||{};CFG.agents=s.agents||{};CFG.limits=s.limits||{};CFG.repos=s.repos||[];fillSelect($("aRole"),(CFG.roles||[]).slice().sort(function(x,y){return String(x).localeCompare(String(y));}));fillSelect($("aBrain"),Object.keys(CFG.brains));fillSelect($("askAgent"),Object.keys(CFG.agents));var pa=$("plugAgent")?$("plugAgent").value:"";fillSelect($("plugAgent"),Object.keys(CFG.agents));if(pa&&CFG.agents[pa])$("plugAgent").value=pa;var ck=$("ckAgent");if(ck){var cv=ck.value;fillSelect(ck,Object.keys(CFG.agents));if(cv&&CFG.agents[cv])ck.value=cv;}renderBrains();renderLimits();renderRepos();}
+var REPS={};
+async function loadRepList(){var box=$("repList");if(!box)return;box.textContent="loading...";try{var r=await jget("/api/reports");REPS=r.reports||[];box.innerHTML=REPS.length?REPS.map(function(p){var d=new Date(p.mtime*1000).toLocaleString();return '<div class="row" style="margin:3px 0"><button class="btn" data-act="rep-open" data-id="'+p.id+'">'+p.id+'</button><span class="mut">'+d+' &middot; '+p.bytes+' B'+(p.empty?' &middot; <span class="no">empty</span>':'')+'</span></div>';}).join(""):'<span class="mut">No reports generated yet.</span>';}catch(e){box.textContent="reports unavailable";}}
+async function openRep(rid){var v=$("repView");if(!v)return;v.className="answer mut";v.textContent="loading...";try{var r=await jget("/api/report/"+rid);if(r.markdown===undefined){v.textContent=r.error||"error";}else if(String(r.markdown).trim()===""){v.className="answer";v.textContent="(report file exists but is empty)";}else{v.className="answer";v.textContent=r.markdown;}}catch(e){v.textContent="error: "+e.message;}}
+var MEM={mode:"-",configured:false,wallet:"",reason:"",last_tx:""};
+async function loadMem(){try{var m=await jget("/api/memory/status");MEM=m;renderMem();}catch(e){var b=$("memStatus");if(b)b.textContent="memory status unavailable";}}
+function renderMem(){var b=$("memStatus");if(!b)return;var link="";if(MEM.last_tx){var h=String(MEM.last_tx);if(h.indexOf("0x")!==0)h="0x"+h;link=' &middot; <a class="mono" href="https://sepolia.etherscan.io/tx/'+esc(h)+'" target="_blank" rel="noopener">last tx</a>';}var badge=(MEM.mode==="hybrid"&&MEM.configured)?' <span class="badge" style="color:var(--green);border-color:var(--green)">ON-CHAIN READY</span>':'';b.innerHTML='mode: <b>'+esc(MEM.mode)+'</b> &middot; wallet: <span class="mono">'+esc(MEM.wallet||"-")+'</span>'+badge+'<br><span class="mut">'+esc(MEM.reason||"")+'</span>'+link;var t=$("memToggle");if(t)t.textContent="mode: "+MEM.mode+" (click to switch)";var sg=$("memSigner");if(sg)sg.textContent="signer: "+(MEM.signer||"admin")+" (click)";var ul=$("userTxLine");if(ul){if(MEM.last_user_tx){var h=String(MEM.last_user_tx);if(h.indexOf("0x")!==0)h="0x"+h;ul.innerHTML='last user anchor: <a href="https://sepolia.etherscan.io/tx/'+esc(h)+'" target="_blank" rel="noopener">'+esc(h.slice(0,14))+'&#8230;</a> by <span class="mono">'+esc(MEM.last_user_wallet||"")+'</span>';}else{ul.innerHTML='<span class="mut">no user anchor yet</span>';}}}
+var PLUG={plugins:[],enabled:{}};
+async function loadPlugins(){try{var r=await jget("/api/plugins");PLUG=r||{plugins:[],enabled:{}};renderPlugins();}catch(e){var b=$("pluginsBox");if(b)b.textContent="plugins unavailable";}}
+var PLUG_GROUPS=[["ai-coding","AI Coding & Agent Skills"],["ui-design","UI/UX & Design Tools"],["video","Video & Animation Generation"],["infra","AI Infrastructure & Deployment"],["re-utils","Reverse Engineering, Security & Utils"],["specialized","Specialized AI & Dev Tools"]];
+window.__plugQ="";window.__plugCat="all";
+function renderPlugins(){var boxes=document.querySelectorAll("#pluginsBox");if(!boxes.length)return;var sels=document.querySelectorAll("#plugAgent");var aid=sels.length?sels[0].value:"";for(var s=1;s<sels.length;s++){if(sels[s].value!==aid)sels[s].value=aid;}
+var en=(PLUG.enabled||{})[aid]||[];var q=(window.__plugQ||"").toLowerCase();var cat=window.__plugCat||"all";var roleNow="";try{var _ag=(STATE.agents||[]);for(var _q=0;_q<_ag.length;_q++){if(_ag[_q].id===aid){roleNow=_ag[_q].role||"";break;}}}catch(e){}
+var head='<div class="row" style="margin:6px 0"><input data-plug-search="1" placeholder="search plugins..." value="'+esc(window.__plugQ||"")+'" style="flex:1"><select data-plug-cat="1"><option value="all">all categories</option>'+PLUG_GROUPS.map(function(g){return '<option value="'+g[0]+'"'+(cat===g[0]?' selected':'')+'>'+esc(g[1])+'</option>';}).join("")+'</select></div>'
+    +'<div class="row" style="margin:8px 0 2px"><input data-upname="1" placeholder="pack name" style="flex:1"><select data-upcat="1"><option value="ai-coding">AI Coding & Agent Skills</option><option value="ui-design">UI/UX & Design Tools</option><option value="video">Video & Animation</option><option value="infra">AI Infra & Deployment</option><option value="re-utils">RevEng/Security/Utils</option><option value="specialized">Specialized AI & Dev</option></select></div><div class="row"><textarea data-uppack="1" placeholder="prompt pack (what the agent should always do)" style="flex:1;min-height:52px"></textarea></div><div class="row"><input data-uprepo="1" placeholder="repo url (optional)" style="flex:1"><button class="btn" data-upadd="1">add custom pack</button></div>';
+var body="";var shown=0;
+PLUG_GROUPS.forEach(function(g){ if(cat!=="all"&&cat!==g[0])return;
+  var items=(PLUG.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
+  if(!items.length)return; shown+=items.length;
+  body+='<div class="micro" style="margin:10px 0 4px"><b>'+esc(g[1])+'</b> <span class="badge">'+items.length+'</span></div>';
+  body+=items.map(function(p){var on=en.indexOf(p.id)>=0;var rec=roleNow&&((p.roles||[]).indexOf(roleNow)>=0);var link=p.repo?'<a class="mono" href="'+esc(p.repo)+'" target="_blank" rel="noopener">'+esc(p.repo.replace("https://github.com/",""))+'</a>':'<span class="mut">link pending - paste URL to catalog</span>';return '<div class="deleg-row"><div class="hd"><span class="tk"><b>'+esc(p.name)+'</b> <span class="badge">'+esc(p.status||"")+'</span></span><button class="btn" data-packview="'+esc(p.id)+'">view pack</button><button class="btn '+(on?"btn-primary":"")+'" data-act="plug-toggle" data-id="'+esc(p.id)+'">'+(on?"ON":"OFF")+'</button></div><div class="mut" style="font-size:10px;margin-top:3px">'+link+' &middot; '+esc(p.notes||"")+(rec?' · <b style="color:#8ce99a">recommended for '+esc(roleNow)+'</b>':'')+'</div></div>';}).join("");});
+var html=head+(body||'<span class="mut">no plugins match your search</span>')+'<div class="mut" style="font-size:10px;margin-top:6px">'+shown+' shown / '+(PLUG.plugins||[]).length+' cataloged &middot; prompt-packs only, no third-party code executed</div>';
+for(var b=0;b<boxes.length;b++){boxes[b].innerHTML=html;}}
+document.addEventListener("input",function(e){try{if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-plug-search")){window.__plugQ=e.target.value;renderPlugins();}}catch(x){}});
+document.addEventListener("change",function(e){try{if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-plug-cat")){window.__plugCat=e.target.value;renderPlugins();}if(e.target&&e.target.id==="plugAgent"){renderPlugins();}}catch(x){}});
+function fillSelect(sel,items){var cur=sel.value;sel.innerHTML="";for(var i=0;i<items.length;i++){var o=document.createElement("option");o.value=items[i];o.textContent=items[i];sel.appendChild(o);}if(cur&&items.indexOf(cur)>=0)sel.value=cur;}
+async function loadState(){var s=await jget("/api/state");STATE=s;$("online").innerHTML=s.online?'<span class="ok">&#9679; online</span>':'<span class="no">&#9679; offline</span>';$("clock").textContent="updated "+new Date().toLocaleTimeString();renderCrew(s.agents||[]);}
+async function loadActivity(){try{var a=await jget("/api/activity?limit=12");var ev=a.events||[];$("activityBox").innerHTML=ev.length?ev.map(function(e){return '<div class="evt"><b>'+esc(e.agent||"?")+'</b> '+esc(e.state||"")+' &middot; '+esc(e.action||"")+' &middot; '+esc(e.bubble||"")+'</div>';}).join(""):'<span class="mut">no events yet</span>';}catch(e){$("activityBox").textContent="activity unavailable";}}
+async function loadEnv(){try{var e=await jget("/api/env-status");$("envStatus").innerHTML='NVIDIA key: '+(e.nvidia?'<span class="ok">set</span>':'<span class="no">missing</span>')+' &middot; GitHub: '+(e.github?'<span class="ok">token</span>':'<span class="mut">tokenless</span>');}catch(e){$("envStatus").textContent="env status unavailable";}}
+async function loadFreeApis(){try{var r=await jget("/api/free-apis");$("freeApisMenu").innerHTML=r.apis.map(function(a){return '<a href="'+esc(a.url)+'" target="_blank" rel="noopener"><b>'+esc(a.name)+'</b><small>'+esc(a.desc)+'</small></a>';}).join("");}catch(e){}}
+function renderCrew(list){$("crewGrid").innerHTML=list.map(function(a){var st=(a.state||"idle").toLowerCase();return '<div class="agent s-'+esc(st)+'" data-act="open-agent" data-id="'+esc(a.id)+'"><div class="nm"><span class="dot"></span>'+esc(a.id)+'</div><div class="dv">'+esc(a.division||"General")+' &middot; '+esc(a.role||"Operator")+' &middot; '+esc(a.brain||"WORKHORSE")+' &middot; '+(a.cadence_hours||6)+'h</div><div class="bb">'+esc(a.bubble||"ready - waiting for task")+'</div><div class="row"><button class="btn" data-act="toggle-auto" data-id="'+esc(a.id)+'">'+(a.autonomous?"auto:ON":"auto:OFF")+'</button><button class="btn" data-act="toggle-en" data-id="'+esc(a.id)+'">'+(a.enabled?"live":"paused")+'</button><button class="btn btn-danger" data-act="rm-agent" data-id="'+esc(a.id)+'">x</button></div></div>';}).join("")||'<span class="mut">no agents configured</span>';}
+function renderBrains(){$("brainsBox").innerHTML=Object.keys(CFG.brains).map(function(k){var ch=CFG.brains[k]||[];var inner=ch.length?ch.map(function(e){return '<span class="mono">'+esc(e.provider)+"/"+esc(e.model)+'</span> <span class="badge">'+esc(e.kind||"text")+'</span>';}).join("<br>"):'<span class="mut">(empty)</span>';return '<div class="brain"><strong>'+esc(k)+'</strong> <span class="mut">('+ch.length+')</span><br>'+inner+'</div>';}).join("")||'<span class="mut">no brains</span>';}
+function renderLimits(){var per=STATE.per_provider||{};var mx=CFG.limits.max_per_provider||10;var mt=CFG.limits.max_total_agents||30;var tot=0;for(var k in CFG.agents){if(CFG.agents[k].enabled!==false)tot++;}var bars=Object.keys(per).map(function(p){var n=per[p];var full=n>=mx;return '<div>'+esc(p)+' <span class="mono">'+n+"/"+mx+'</span><div class="bar '+(full?"full":"")+'"><i style="width:'+Math.min(100,n/mx*100)+'%"></i></div></div>';}).join("");var tfull=tot>=mt;$("limitsBox").innerHTML=(bars||'<span class="mut">no providers in use</span>')+'<div style="margin-top:7px">total <span class="mono">'+tot+"/"+mt+'</span><div class="bar '+(tfull?"full":"")+'"><i style="width:'+Math.min(100,tot/mt*100)+'%"></i></div></div>';}
+function renderRepos(){$("reposBox").innerHTML=(CFG.repos.length?CFG.repos:["(none)"]).map(function(r){if(r==="(none)")return '<li><span class="mut">(none)</span></li>';return '<li><span class="mono">'+esc(r)+'</span><button class="btn btn-danger" data-act="rm-repo" data-id="'+esc(r)+'">x</button></li>';}).join("");}
+function renderDelegateBoard(){$("delegateBoard").innerHTML=__DELEG.length?__DELEG.map(function(d,i){var ag=d.valid?('<span class="ag">'+esc(d.agent)+'</span>'):('<span class="bad">'+esc(d.agent)+' (unknown)</span>');return '<div class="deleg-row"><div class="hd"><span class="tk">'+esc(d.task)+'</span><span>&rarr;</span>'+ag+(d.valid?'<button class="btn btn-primary" data-act="run-delegate" data-idx="'+i+'">Run via '+esc(d.agent)+'</button>':'')+'</div><div class="deleg-out" id="do-'+i+'"></div></div>';}).join(""):'<span class="mut">Solver proposed no delegations (single-step plan).</span>';}
+async function openAgentModal(aid){try{var d=await jget("/api/agent/"+encodeURIComponent(aid));$("modalTitle").textContent=d.id+" ("+d.role+" / "+d.division+")";var brainHtml=d.brain_chain.map(function(b){return '<span class="mono">'+esc(b.provider)+'/'+esc(b.model)+'</span> <span class="badge">'+esc(b.kind)+'</span>';}).join("<br>")||'<span class="mut">(empty)</span>';var eventsHtml=d.recent_events.length?d.recent_events.map(function(e){return '<div class="evt"><b>'+esc(e.state||"")+'</b> &middot; '+esc(e.action||"")+' &middot; '+esc(e.bubble||"")+'</div>';}).join(""):'<span class="mut">no recent events</span>';var pl=null;try{pl=await jget("/api/plugins");}catch(e){}var en=((pl&&pl.enabled)||{})[d.id]||[];var packsHtml=en.length?en.map(function(pid){var pp=null;var arr=(pl&&pl.plugins)||[];for(var i=0;i<arr.length;i++){if(arr[i].id===pid){pp=arr[i];break;}}return '<div class="module-placeholder"><b>'+esc(pp?pp.name:pid)+'</b><br><span class="mut">'+esc(pp?(pp.prompt_pack||""):"")+'</span></div>';}).join(""):'<span class="mut">No skill packs enabled yet. Use the Plugins card.</span>';var chainHtml=(function(){var evs=d.recent_events||[];var tx="";var n=0;for(var i=0;i<evs.length;i++){var e=evs[i];if((e.state||"")==="chain"){n++;if(!tx){var mm=((e.bubble||"")+(e.action||"")).match(/[0-9a-f]{64}/);if(mm)tx=mm[0];}}}if(!n)return '<span class="mut">No on-chain anchors in recent events yet.</span>';var h=tx?("0x"+tx):"";return '<b style="color:var(--green)">[ON-CHAIN &#10003;]</b> '+n+' anchored event(s) in recent log'+(h?' &middot; <a class="mono" href="https://sepolia.etherscan.io/tx/'+esc(h)+'" target="_blank" rel="noopener">'+h.slice(0,10)+'&#8230;</a>':"");})();var sugg=((CFG.catalog||{})[d.role]||{}).capabilities||[];var suggHtml=sugg.length?'<div class="modal-section"><h4>Prompt suggestions</h4>'+sugg.slice(0,5).map(function(c){return '<button class="btn" data-act="use-sugg" data-id="'+esc(d.id)+'" data-prompt="'+esc("Help me with: "+c)+'" style="margin:2px">'+esc(c)+'</button>';}).join("")+'</div>':'';var moduleLabels={upload:"Multi-modal Upload (PDF/image/link)",delegation:"Delegation Board",simulation:"Simulation Runner",draft_queue:"Draft Approval Queue",audit_viewer:"Audit Report Viewer",dependency_graph:"Dependency Graph (text)",redesign_editor:"Redesign Proposal Editor",spec_input:"Spec Input",code_diff:"Code Diff Viewer",test_runner:"Test Runner + Results",pr_creator:"PR Creator",research_input:"Research Input",source_list:"Source List with Citations",trend_chart:"Trend Chart (text)",report_gen:"Report Generator",platform_selector:"Platform Selector (X/LinkedIn/devlog)",tone_selector:"Tone Selector",draft_composer:"Draft Composer",approval_queue:"Approval Queue + Telegram",mention_monitor:"Mention Monitor",scope_selector:"Scope Selector",cve_dashboard:"CVE Dashboard",breaking_flags:"Breaking-Change Flags",compliance_checklist:"Compliance Checklist",routine_list:"Routine List + Run Buttons",handoff_timeline:"Handoff Timeline",pipeline_health:"Pipeline Health",ops_summary:"Ops Summary Generator",alert_log:"Alert Log",script_editor:"Script Editor",shot_list:"Shot List",render_queue:"Render Queue",asset_library:"Asset Library",publish_approval:"Publish Approval Gate",schedule_calendar:"Schedule Calendar",dataset_input:"Dataset Input",notebook_runner:"Notebook Runner",chart_gallery:"Chart Gallery",model_card:"Model Card"};var modulesHtml=d.modules.length?d.modules.map(function(m){if(m==="report_gen"){return '<div class="modal-section" style="margin:6px 0"><h4>Report Generator</h4><div class="row"><button class="btn" data-act="rep-load-list">refresh list</button></div><div id="repList" class="mut" style="margin-top:5px">loading&#8230;</div><div class="answer mut" id="repView" style="margin-top:6px">Select a report to read.</div></div>';}return '<div class="module-placeholder"><b>'+esc(moduleLabels[m]||m)+'</b><br><span class="mut">Workspace live in Workbench (simulate seeds; humans execute).</span></div>';}).join(""):'<span class="mut">No specialized modules for this role yet.</span>';$("modalBody").innerHTML=suggHtml+'<div class="modal-section"><h4>Brain Chain</h4>'+brainHtml+'</div><div class="modal-section"><h4>Current State</h4><div><b>'+esc(d.state)+'</b>: '+esc(d.bubble)+'</div><div class="mut" style="margin-top:4px">Action: '+esc(d.action)+' &middot; Cadence: '+d.cadence_hours+'h &middot; Autonomous: '+(d.autonomous?"yes":"no")+' &middot; Enabled: '+(d.enabled?"yes":"no")+'</div></div><div class="modal-section"><h4>Role-Specific Modules ('+esc(d.role)+')</h4>'+modulesHtml+'</div><div class="modal-section"><h4>Chain Anchors</h4>'+chainHtml+'</div><div class="modal-section"><h4>Skill Packs ('+en.length+')</h4>'+packsHtml+'</div><div class="modal-section"><h4>Recent Events</h4>'+eventsHtml+'</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary" data-act="open-solve" data-id="'+esc(d.id)+'">Solve Problem</button><button class="btn" data-act="toggle-auto" data-id="'+esc(d.id)+'">'+(d.autonomous?"auto:ON":"auto:OFF")+'</button><button class="btn" data-act="toggle-en" data-id="'+esc(d.id)+'">'+(d.enabled?"live":"paused")+'</button><button class="btn" data-act="open-work" data-id="'+esc(d.id)+'">Open workspace</button><button class="btn" data-act="stop-agent" data-id="'+esc(d.id)+'">Stop (pause future runs)</button><button class="btn btn-danger" data-act="rm-agent" data-id="'+esc(d.id)+'">Remove Agent</button></div>';var ob=document.querySelector('#modalBody [data-act="open-solve"]');if(ob&&d.role!=="Solver")ob.style.display="none";$("solveSection").style.display="none";$("delegateSection").style.display="none";$("delegateBoard").innerHTML="Run Solver to populate.";__DELEG=[];$("solveOverview").value="";$("solveGoal").value="";$("solveTimeline").value="";$("solveOut").textContent="Solver response will appear here...";$("solveOut").className="answer mut";$("agentModal").classList.add("show");if((d.modules||[]).indexOf("report_gen")>=0){loadRepList();}}catch(e){toast("error loading agent: "+e.message,"err");}}
+async function act(a,id,btn){try{
+ if(a==="open-settings"){var sm=$("setModal");if(sm)sm.classList.add("show");jget("/api/settings").then(function(s){var r=$("setRecall");if(r)r.value=(s.memory_recall_k!==undefined?s.memory_recall_k:5);}).catch(function(){});markAccent();return;}
+ if(a==="open-plugins"){var pm=$("plugModal");if(pm)pm.classList.add("show");loadPlugins();return;}
+ if(a==="close-plugins"){$("plugModal").classList.remove("show");return;}
+ if(a==="open-tutorial"){var tm=$("tutModal");if(tm)tm.classList.add("show");return;}
+            if(a==="connect-wallet"){
+                if(typeof window.ethers === 'undefined'){ toast("Ethers library missing","err"); return; }
+                if(!window.ethereum){ toast("No injected wallet (MetaMask?)","err"); return; }
+                window.ethereum.request({ method: 'eth_requestAccounts' })
+                .then(function(accounts){
+                    var addr = accounts[0];
+                    window.userAddress = addr;
+                    var short = addr.slice(0,6)+"..."+addr.slice(-4);
+                    $("walletStatus").textContent = short;
+                    $("connectWalletBtn").textContent = "Connected";
+                    toast("Wallet connected: "+short,"ok");
+                })
+                .catch(function(e){ toast("Connection rejected","err"); });
+                return;
+            }
+ if(a==="close-tutorial"){$("tutModal").classList.remove("show");return;}
+ if(a==="open-work"){location.href="/work?agent="+encodeURIComponent(id)+"&role="+encodeURIComponent(((CFG.agents||{})[id]||{}).role||"");return;}
+ if(a==="use-sugg"){location.href="/work?agent="+encodeURIComponent(id)+"&role="+encodeURIComponent(((CFG.agents||{})[id]||{}).role||"")+"&suggest="+encodeURIComponent(b?b.getAttribute("data-prompt")||"":"");return;}
+ if(a==="stop-agent"){var p={agents:{}};p.agents[id]={enabled:false,autonomous:false};var r=await jpost("/api/settings",p);toast("stopped (future runs paused): "+(r.changed||[]).join(", "),"ok");await loadState();return;}
+ if(a==="set-accent"){setAccent(id);return;}
+ if(a==="close-settings"){$("setModal").classList.remove("show");return;}
+ if(a==="save-recall"){var rv=parseInt($("setRecall").value,10);if(isNaN(rv)||rv<0){toast("invalid recall","err");return;}await jpost("/api/settings",{memory_recall_k:rv});toast("recall depth saved","ok");return;}
+            if(a==="mem-signer"){var nx=(MEM.signer==="user")?"admin":"user";await jpost("/api/memory/signer",{signer:nx});toast("signer -> "+nx,"ok");await loadMem();return;}
+ if(a==="test-user-anchor"){
+                if(MEM.mode!=="hybrid" || !MEM.configured){toast("memory mode local: switch to hybrid to test chain anchor","err");return;}
+                if(!window.userAddress){toast("Connect wallet first","err");return;}
+                var out=$("memStatus"); out.textContent="Preparing payload...";
+                jpost("/api/memory/prepare-anchor",{agent_id:"scout",payload:"test user anchor "+Date.now(),user_address:window.userAddress})
+                .then(function(r){
+                    if(!r.ok){out.textContent="Error: "+r.error;return;}
+                    out.textContent="Requesting MetaMask signature...";
+                    window.ethereum.request({method:"eth_sendTransaction",params:[r.payload]})
+                    .then(function(txHash){
+                        out.innerHTML="✅ Success! Tx: <a class='mono' href='https://sepolia.etherscan.io/tx/"+txHash+"' target='_blank'>"+txHash.slice(0,10)+"...</a>";
+                        loadMem();
+                    }).catch(function(e){out.textContent="Tx rejected: "+e.message;});
+                }).catch(function(e){out.textContent="Network error: "+e.message;});
+                return;
+            }
+ if(a==="open-agent"){openAgentModal(id);return;}
+ if(a==="close-modal"){$("agentModal").classList.remove("show");return;}
+ if(a==="open-solve"){var ss=$("solveSection");if(ss)ss.style.display="block";var rb=$("runSolveBtn");if(rb)rb.setAttribute("data-id",id);__SOLVER_ID=id;return;}
+ if(a==="run-solve"){var ov=$("solveOverview").value.trim();var gl=$("solveGoal").value.trim();var tl=$("solveTimeline").value.trim();if(!ov&&!gl){toast("fill at least overview or goal","err");return;}var full="PROJECT OVERVIEW: "+ov+" | GOAL: "+gl+" | TIMELINE: "+tl;var out=$("solveOut");out.className="answer mut";out.textContent="Solver is planning...";var rb=$("runSolveBtn");var aid=rb?rb.getAttribute("data-id"):(id||"scout");__SOLVER_ID=aid;jpost("/api/solve",{prompt:full,agent_id:aid}).then(function(r){out.className="answer";out.textContent=r.answer||(r.error||"(empty)");__DELEG=r.delegations||[];renderDelegateBoard();$("delegateSection").style.display="block";}).catch(function(e){out.className="answer";out.textContent="error: "+e.message;});return;}
+ if(a==="run-delegate"){var idx=btn.getAttribute("data-idx");var d=__DELEG[parseInt(idx,10)];if(!d)return;var o=$("do-"+idx);o.textContent="running via "+d.agent+"...";jpost("/api/delegate",{to_agent:d.agent,task:d.task,from_solver:__SOLVER_ID}).then(function(r){o.textContent=r.answer||(r.error||"(empty)");loadActivity();}).catch(function(e){o.textContent="error: "+e.message;});return;}
+ if(a==="rep-load-list"){await loadRepList();return;}
+ if(a==="rep-open"){await openRep(id);return;}
+ if(a==="mem-checkpoint"){
+                var aidc=$("ckAgent")?$("ckAgent").value:""; if(!aidc){toast("pick an agent","err");return;}
+                if(MEM.mode!=="hybrid"||!MEM.configured){toast("memory mode local: switch to hybrid to anchor history","err");return;}
+                var cs=$("ckStatus"); cs.textContent="preparing checkpoint...";
+                var body={agent:aidc}; if((MEM.signer||"admin")==="user"){ if(!window.userAddress){toast("Connect wallet first","err");return;} body.user_address=window.userAddress; }
+                jpost("/api/memory/checkpoint",body).then(function(r){
+                    if(!r.ok){cs.textContent="Error: "+r.error;toast(r.error,"err");return;}
+                    if(r.payload){ cs.textContent="Requesting your signature (one tx for this agent's history)...";
+                        window.ethereum.request({method:"eth_sendTransaction",params:[r.payload]}).then(function(tx){
+                            return jpost("/api/memory/checkpoint-confirm",{agent:aidc,tx:tx}).then(function(r2){
+                                cs.textContent="history anchored: "+r2.count+" events, root "+String(r2.root).slice(0,10)+"... tx "+String(tx).slice(0,10)+"...";
+                                toast("history anchored by your wallet","ok"); loadMem(); loadActivity(); });
+                        }).catch(function(e){cs.textContent="Tx rejected: "+e.message;});
+                    } else { cs.textContent="history anchored (admin): "+r.count+" events, tx "+String(r.tx).slice(0,10)+"..."; toast("history anchored","ok"); loadMem(); loadActivity(); }
+                }).catch(function(e){cs.textContent="Network error: "+e.message;});
+                return;
+            }
+ if(a==="mem-verify"){
+                var aidv=$("ckAgent")?$("ckAgent").value:""; if(!aidv){toast("pick an agent","err");return;}
+                var cv=$("ckStatus"); cv.textContent="verifying...";
+                Promise.all([jget("/api/memory/checkpoint-status?agent="+encodeURIComponent(aidv)), jget("/api/memory/anchor?agent="+encodeURIComponent(aidv))]).then(function(rs){
+                    var st=rs[0], ch=rs[1];
+                    if(!ch.ok){cv.textContent="chain read failed: "+ch.error;return;}
+                    var root=(st.checkpoint||{}).root||st.current.root;
+                    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(root)).then(function(buf){
+                        var h="0x"+Array.from(new Uint8Array(buf)).map(function(x){return x.toString(16).padStart(2,"0");}).join("");
+                        var match=(h===String(ch.memory_hash).toLowerCase());
+                        cv.textContent=(match?"MATCH=true":"MATCH=false")+" · local root "+String(root).slice(0,10)+"... · chain "+String(ch.memory_hash).slice(0,10)+"... · events "+st.current.count;
+                        toast(match?"history verified on-chain":"history MISMATCH", match?"ok":"err");
+                    });
+                }).catch(function(e){cv.textContent="verify error: "+e.message;});
+                return;
+            }
+ if(a==="mem-toggle"){var next=(MEM.mode==="hybrid")?"local":"hybrid";var r=await jpost("/api/memory/mode",{mode:next});toast(r.msg||("memory mode -> "+next),r.ok?"ok":"err");await loadMem();return;}
+ if(a==="mem-refresh"){await loadMem();return;}
+ if(a==="plug-toggle"){var pa2=$("plugAgent");var aid2=pa2?pa2.value:"";if(!aid2){toast("pick an agent in Plugins card","err");return;}var en2=((PLUG.enabled||{})[aid2]||[]).indexOf(id)>=0;var r2=await jpost("/api/plugins/toggle",{agent_id:aid2,plugin_id:id,enabled:!en2});if(r2&&r2.ok){toast(id+" "+(!en2?"ON":"OFF")+" for "+aid2,"ok");await loadPlugins();}else{toast((r2&&r2.msg)||"toggle failed","err");}return;}
+ if(a==="patrol"){var r=await jpost("/api/patrol",{});toast(r.msg||"patrol started","ok");return;}
+ if(a==="mock-toggle"){var on=btn.textContent.indexOf("ON")>=0;var r=await jpost(on?"/api/mock/stop":"/api/mock/start",{});toast(r.msg||(on?"mock stopped":"mock running"),"ok");btn.textContent="Mock: "+(on?"OFF":"ON");return;}
+ if(a==="onboard"){var key=$("apiKey").value.trim();if(!key){toast("paste a key first","err");return;}var r=await jpost("/api/onboard",{key:key});toast(r.msg||"saved",r.ok?"ok":"err");if(r.ok){$("apiKey").value="";loadEnv();}return;}
+ if(a==="toggle-auto"||a==="toggle-en"){var f=a==="toggle-auto"?"autonomous":"enabled";var cur=null;for(var i=0;i<STATE.agents.length;i++){if(STATE.agents[i].id===id){cur=STATE.agents[i];break;}}if(!cur)return;var p={agents:{}};p.agents[id]={};p.agents[id][f]=!cur[f];var r=await jpost("/api/settings",p);toast("saved: "+(r.changed||[]).join(", "),"ok");await loadState();return;}
+ if(a==="rm-agent"){if(!confirm("remove agent "+id+"?"))return;var r=await jpost("/api/agent/remove",{id:id});toast(r.msg||"removed",r.ok?"ok":"err");
+   if(r.ok){ if(confirm("Agent '"+id+"' removed (archived). Restore it now (undo)?")){ var rr=await jpost("/api/agent/restore",{id:id}); toast(rr.ok?"agent restored":(rr.msg||"restore failed"),rr.ok?"ok":"err"); } }
+   await loadSettings();await loadState();$("agentModal").classList.remove("show");return;}
+ if(a==="rm-repo"){var rs=CFG.repos.filter(function(x){return x!==id;});var r=await jpost("/api/settings",{repos:rs});toast("repos updated","ok");await loadSettings();return;}
+}catch(e){toast("error: "+e.message,"err");}}
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-act]");if(!b)return;act(b.getAttribute("data-act"),b.getAttribute("data-id"),b);});
+$("addForm").addEventListener("submit",async function(ev){ev.preventDefault();var body={id:$("aId").value.trim(),division:$("aDiv").value.trim()||"General",role:$("aRole").value,brain:$("aBrain").value,cadence_hours:parseInt($("aCad").value,10)||6,autonomous:$("aAuto").checked};if(!body.id){toast("id required","err");return;}try{var r=await jpost("/api/agent/add",body);toast(r.msg||(r.ok?"created":"failed"),r.ok?"ok":"err");if(r.ok){$("aId").value="";await loadSettings();await loadState();maybeUserAnchor(body.id,"agent_added:"+body.id);}}catch(e){toast("error: "+e.message,"err");}});
+$("askForm").addEventListener("submit",async function(ev){ev.preventDefault();var prompt=$("askText").value.trim();if(!prompt){toast("type a prompt","err");return;}var agent=$("askAgent").value||"scout";var out=$("askOut");out.className="answer mut";out.textContent="thinking...";try{var r=await jpost("/api/ask",{prompt:prompt,agent_id:agent});out.className="answer";out.textContent=r.answer||(r.error||"(empty response)");maybeUserAnchor(agent,"ask:"+prompt.slice(0,64));}catch(e){out.className="answer";out.textContent="error: "+e.message;}});
+$("plugAgent").addEventListener("change",function(){renderPlugins();});
+$("repoForm").addEventListener("submit",async function(ev){ev.preventDefault();var v=$("repoAdd").value.trim();if(!v||v.indexOf("/")<0){toast("needs owner/name","err");return;}var rs=CFG.repos.slice();if(rs.indexOf(v)<0)rs.push(v);try{await jpost("/api/settings",{repos:rs});toast("repo added","ok");$("repoAdd").value="";await loadSettings();}catch(e){toast("error: "+e.message,"err");}});
+async function boot(){try{await loadSettings();}catch(e){toast("settings load failed: "+e.message,"err");}try{await loadEnv();}catch(e){}try{await loadFreeApis();}catch(e){}try{await loadPlugins();}catch(e){}try{await loadMem();}catch(e){}await loadState();await loadActivity();setInterval(loadState,3000);setInterval(loadActivity,5000);setInterval(loadSettings,10000);setInterval(loadEnv,15000);setInterval(loadMem,15000);}
+boot();
+(function(){
+  if(typeof ethers==='undefined'||!window.ethereum)return;
+  window.ethereum.request({method:'eth_accounts'}).then(function(accs){
+    if(accs&&accs.length){
+      window.userAddress=accs[0];
+      var s=accs[0].slice(0,6)+"..."+accs[0].slice(-4);
+      var ws=document.getElementById('walletStatus');
+      var wb=document.getElementById('connectWalletBtn');
+      if(ws)ws.textContent=s;
+      if(wb)wb.textContent='Connected';
+    }
+  }).catch(function(){});
+})();
+</script>
+<script>
+(function(){
+  var COL={working:'#3FB950',patrol:'#58a6ff',alert:'#F85149',coffee:'#D29922',idle:'#6e7681'};
+  function el(id){return document.getElementById(id);}
+  function donut(counts){
+    var tot=0,keys=Object.keys(counts);keys.forEach(function(k){tot+=counts[k];});
+    if(!tot)return '<span class="mut">no data</span>';
+    var r=40,c=2*Math.PI*r,off=0,seg='';
+    keys.forEach(function(k){var v=counts[k];if(!v)return;var frac=v/tot;
+      seg+='<circle r="'+r+'" cx="60" cy="60" fill="none" stroke="'+(COL[k]||'#39C6C0')+'" stroke-width="16" stroke-dasharray="'+(frac*c)+' '+c+'" stroke-dashoffset="'+(-off*c)+'" transform="rotate(-90 60 60)"/>';off+=frac;});
+    var leg=keys.map(function(k){return '<span><i style="background:'+(COL[k]||'#39C6C0')+'"></i>'+k+' '+counts[k]+'</span>';}).join('');
+    return '<svg viewBox="0 0 120 120" width="120" height="120">'+seg+'<text x="60" y="64" text-anchor="middle" fill="#E6E9ED" font-size="18" font-family="monospace">'+tot+'</text></svg><div class="legend">'+leg+'</div>';
+  }
+  function hbars(map){
+    var keys=Object.keys(map);if(!keys.length)return '<span class="mut">no data</span>';
+    var mx=Math.max.apply(null,keys.map(function(k){return map[k];}))||1;
+    return keys.sort(function(a,b){return map[b]-map[a];}).slice(0,8).map(function(k){
+      return '<div class="hbar"><span class="lbl">'+k+'</span><span class="tr"><i style="width:'+Math.round(map[k]/mx*100)+'%"></i></span><span class="n">'+map[k]+'</span></div>';}).join('');
+  }
+  function spark(vals){
+    if(!vals.length)return '<span class="mut">no data</span>';
+    var mx=Math.max.apply(null,vals)||1,w=220,h=60;
+    var pts=vals.map(function(v,i){return (i/(vals.length-1||1)*w)+','+(h-4-(v/mx)*(h-10));}).join(' ');
+    return '<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="60"><polyline points="'+pts+'" fill="none" stroke="#39C6C0" stroke-width="2"/></svg>';
+  }
+  async function render(){
+    var K=el('teleKpis'),G=el('teleGrid');if(!K||!G)return;
+    var S=window.STATE||{agents:[]},C=window.CFG||{agents:{},limits:{}};
+    var ag=S.agents||[];
+    var states={},divs={},roles={},active=0;
+    ag.forEach(function(a){var st=(a.state||'idle').toLowerCase();states[st]=(states[st]||0)+1;
+      var d=a.division||'General';divs[d]=(divs[d]||0)+1;var r=a.role||'Operator';roles[r]=(roles[r]||0)+1;
+      if(a.autonomous&&a.enabled!==false)active++;});
+    var ev=[];try{var r=await fetch('/api/activity?limit=200');var j=await r.json();ev=j.events||[];}catch(e){}
+    var perAgent={},chain=0,buckets=new Array(12).fill(0);
+    ev.forEach(function(e,i){var a=e.agent||'?';perAgent[a]=(perAgent[a]||0)+1;if((e.state||'')==='chain')chain++;
+      buckets[Math.floor(i/ Math.max(1,Math.ceil(ev.length/12)))]++;});
+    var prov=Object.keys(S.per_provider||{}).length;
+    K.innerHTML=[['Agents',ag.length],['Active',active],['Divisions',Object.keys(divs).length],['Anchored',chain],['Providers',prov]]
+      .map(function(t){return '<div class="kpi"><div class="v">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>';}).join('');
+    var __teleHtml='<div class="tele-box"><h3>State distribution</h3>'+donut(states)+'</div>'
+      +'<div class="tele-box"><h3>Agents per division</h3>'+hbars(divs)+'</div>'
+      +'<div class="tele-box"><h3>Agents per role</h3>'+hbars(roles)+'</div>'
+      +'<div class="tele-box"><h3>Activity volume</h3>'+spark(buckets)+'</div>'
+      +'<div class="tele-box"><h3>Top agents by events</h3>'+hbars(perAgent)+'</div>'
+      +'<div class="tele-box" id="sfConnectCard"><h3>Connect social media</h3><div class="mut" style="font-size:11px">Draft-first linking; real OAuth Jan 2027. Links are SIMULATED, stored on this device.</div><div class="row" style="margin:8px 0"><select id="sfPlat"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>Telegram</option><option>GitHub</option></select><input id="sfHandle" placeholder="@handle / bot name" style="flex:1"><button class="btn btn-primary" id="sfLink">Link</button></div><div class="row" style="margin:8px 0;border-top:1px dashed var(--line);padding-top:8px"><select id="sfReadPlat"><option>hackernews</option><option>mastodon</option><option>rss</option><option>github</option><option>reddit</option></select><input id="sfReadQuery" placeholder="query / repo / feed url (optional)" style="flex:1"><button class="btn" id="sfRead">Read (public)</button></div><div id="sfReadOut" class="mut" style="font-size:11px;max-height:150px;overflow:auto"></div><button class="btn" id="sfOpenSet">Open connect settings</button></div>'
+      +'<div class="tele-box" id="sfLinkedCard"><h3>Linked accounts</h3><div id="sfLinkedBody" class="mut">none yet</div></div>'; if(typeof __teleHtml!=="undefined"&&__teleHtml!==window.__teleLast){window.__teleLast=__teleHtml;G.innerHTML=__teleHtml;}
+  }
+  setTimeout(render,1500);setInterval(render,5000);
+})();
+</script>
+
+<script>
+function setAccent(hex){
+  var map={'#39C6C0':'#052422','#0EA5E9':'#04202e','#10B981':'#04241a','#EF4444':'#2a0808'};
+  var ink=map[hex]||'#052422';
+  var r=document.documentElement.style;
+  r.setProperty('--accent',hex); r.setProperty('--accent-ink',ink);
+  try{localStorage.setItem('sf-accent',hex);}catch(e){}
+  markAccent();
+}
+function markAccent(){
+  var cur=(getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#39C6C0').trim();
+  var row=document.getElementById('accentRow'); if(!row)return;
+  var bs=row.querySelectorAll('[data-act="set-accent"]');
+  for(var i=0;i<bs.length;i++){
+    var on=bs[i].getAttribute('data-id').toLowerCase()===cur.toLowerCase();
+    bs[i].style.outline=on?'2px solid var(--ink)':'none';
+    bs[i].style.outlineOffset='2px';
+    bs[i].setAttribute('aria-pressed',on?'true':'false');
+  }
+}
+(function(){var a='#39C6C0';try{a=localStorage.getItem('sf-accent')||a;}catch(e){}setAccent(a);})();
+</script>
+<script>
+function userAnchor(aid,payload){
+  return jpost("/api/memory/prepare-anchor",{agent_id:aid,payload:payload,user_address:window.userAddress})
+  .then(function(r){ if(!r.ok){toast("prepare: "+r.error,"err");return;}
+    return window.ethereum.request({method:"eth_sendTransaction",params:[r.payload]})
+    .then(function(tx){ return jpost("/api/memory/confirm-anchor",{agent_id:aid,tx:tx,user_address:window.userAddress})
+      .then(function(){ toast("anchored by your wallet: "+String(tx).slice(0,10)+"...","ok"); loadMem(); loadActivity(); }); }); })
+  .catch(function(e){ toast("anchor: "+(e.message||e),"err"); });
+}
+function maybeUserAnchor(aid,payload){
+  if(MEM.mode!=="hybrid" || !MEM.configured){ return; }
+  if((MEM.signer||"admin")==="user" && window.userAddress && window.ethereum){ userAnchor(aid,payload); }
+}
+</script>
+
+<script>
+(function(){
+var root=document.getElementById('ccdRead'); if(!root)return;
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(m,k){if(window.toast){window.toast(m,k||'ok');return;}var t=document.getElementById('toast');if(t){t.textContent=m;t.className='toast show '+(k||'ok');setTimeout(function(){t.className='toast';},2600);}}
+function j(u){return fetch(u).then(function(r){return r.json();});}
+root.innerHTML='<h2>Concordium &middot; Verify &amp; Browse <span class="mut" id="crSrc" style="font-size:10px"></span></h2>'+
+'<div class="cr-row"><input id="crBadge" placeholder="badge / token address (Base58)" style="flex:1;min-width:200px"><button class="btn btn-primary" id="crVerify">Verify</button></div>'+
+'<div id="crVerdict"></div>'+
+'<div class="cr-row"><select id="crNet"><option value="testnet">testnet</option><option value="mainnet">mainnet</option></select>'+
+'<input id="crQ" placeholder="search name / owner / id" style="flex:1;min-width:160px"><button class="btn" id="crRefresh">Refresh</button></div>'+
+'<div class="cr-list" id="crList"></div>'+
+'<div class="cr-note">Read-only: verify badge + browse registry via Concordium hosted MCP/REST. No keys, no signing, no chain writes. Register (C1) comes later via your wallet.</div>';
+var $=function(id){return document.getElementById(id);};
+function verify(){
+  var b=$('crBadge').value.trim(); if(!b){toast('enter a badge','err');return;}
+  $('crVerdict').innerHTML='<span class="cr-note">checking…</span>';
+  j('/api/ccd/check-badge?badge='+encodeURIComponent(b)).then(function(r){
+    if(!r.ok){$('crVerdict').innerHTML='<span class="cr-chip bad">error</span> <span class="cr-note">'+esc(r.error)+'</span>';return;}
+    var d=r.data||{};
+    function chip(k,v){var c=v===true?'ok':(v===false?'bad':'warn');return '<span class="cr-chip '+c+'">'+esc(k)+': '+esc(v==null?'n/a':v)+'</span>';}
+    var iss=(d.issues||[]).map(function(i){return '<div class="cr-note">⚠ '+esc(i.field||'')+': '+esc(i.message||'')+'</div>';}).join('');
+    $('crVerdict').innerHTML=chip('badge_valid',d.badge_valid)+chip('extension_conformant',d.extension_conformant)+chip('verification_present',d.verification_present)+iss;
+  }).catch(function(e){$('crVerdict').innerHTML='<span class="cr-chip bad">'+esc(e.message)+'</span>';});
+}
+function browse(){
+  j('/api/ccd/agents?network='+$('crNet').value+'&q='+encodeURIComponent($('crQ').value)).then(function(r){
+    if(!r.ok){$('crList').innerHTML='<div class="cr-note">'+esc(r.error||'failed')+'</div>';return;}
+    $('crSrc').textContent=(r.source==='live'?'· live registry':'· offline sample');
+    var rows=(r.agents||[]).map(function(a){
+      var st=a.status==='Active'?'<span class="cr-chip ok">Active</span>':'<span class="cr-chip bad">Revoked</span>';
+      return '<tr><td><b>'+esc(a.name)+'</b><div class="cr-note">#'+esc(a.token_id==null?'?':a.token_id)+(a.agent_uri?' · '+esc(String(a.agent_uri).slice(0,40)):'')+'</div></td><td>'+st+'</td><td class="mono" style="font-size:10px">'+esc(a.owner?String(a.owner).slice(0,12)+'…':'—')+'</td><td><button class="btn" data-b="'+esc(a.token_id==null?'':a.token_id)+'" style="padding:2px 8px;font-size:10px">verify</button></td></tr>';
+    }).join('');
+    $('crList').innerHTML='<table><thead><tr><th>agent</th><th>status</th><th>owner</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="cr-note">no matches</td></tr>')+'</tbody></table>';
+    Array.prototype.forEach.call($('crList').querySelectorAll('[data-b]'),function(b){b.onclick=function(){$('crBadge').value=b.getAttribute('data-b');verify();};});
+  }).catch(function(e){$('crList').innerHTML='<div class="cr-note">'+esc(e.message)+'</div>';});
+}
+$('crVerify').onclick=verify;
+$('crRefresh').onclick=browse;
+$('crNet').onchange=browse;
+$('crQ').oninput=browse;
+browse();
+})();
+</script>
+
+<script>
+(function(){
+window.addEventListener("load", function(){
+  try{ if(!localStorage.getItem("sf_tour_done")){
+    var b=document.createElement("div"); b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:60;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px";
+    b.innerHTML='<b>First run? 3 steps</b><div class="mut" style="font-size:11px;margin:6px 0">1. Paste your NVIDIA key in ONBOARD &amp; Save key.<br>2. Create an agent (role = capability).<br>3. Open its Workbench — every output is a draft until you approve.</div><button class="btn btn-primary" id="tourOk">Got it</button>';
+    document.body.appendChild(b);
+    b.querySelector("#tourOk").onclick=function(){ try{ localStorage.setItem("sf_tour_done","1"); }catch(e){} b.remove(); };
+  } }catch(e){ console.warn("app-safe A3", e); }
+});
+window.loadSettings = (function(o){ return function(){ var p=o.apply(this,arguments);
+  return Promise.resolve(p).then(function(){ try{
+    var sel=$("aRole"); if(!sel||!CFG.catalog||sel.__og) return; sel.__og=1;
+    var byDiv={}; (CFG.roles||[]).forEach(function(n){ var dv=((CFG.catalog||{})[n]||{}).division||"General"; (byDiv[dv]=byDiv[dv]||[]).push(n); });
+    var cur=sel.value; sel.innerHTML="";
+    Object.keys(byDiv).sort().forEach(function(dv){ var og=document.createElement("optgroup"); og.label=dv; byDiv[dv].sort().forEach(function(n){ var op=document.createElement("option"); op.value=n; op.textContent=n; og.appendChild(op); }); sel.appendChild(og); });
+    if(cur) sel.value=cur;
+    var dd=document.createElement("div"); dd.id="aRoleDesc"; dd.className="mut"; dd.style.cssText="font-size:10px;margin-top:4px"; sel.parentNode.insertBefore(dd,sel.nextSibling);
+    sel.addEventListener("change", function(){ var d=(CFG.catalog||{})[sel.value]||{}; dd.textContent=(d.description||"")+" · privileges: "+Object.keys(d.privileges||{}).filter(function(k){ return (d.privileges||{})[k]; }).join(", "); });
+    sel.dispatchEvent(new Event("change"));
+  }catch(e){ console.warn("app-safe A1", e); } });
+}; })(window.loadSettings);
+window.renderCrew = (function(o){ return function(list){ var r=o.apply(this,arguments);
+  try{ if(list && list.length===0){ var g=$("crewGrid"); if(g && !g.querySelector("[data-cacta]")){ var d=document.createElement("div"); d.setAttribute("data-cacta","1"); d.style.cssText="padding:10px"; d.innerHTML='<span class="mut">No agents yet — create your first one to begin.</span> <button class="btn btn-primary" id="crewCta">Create agent</button>'; g.appendChild(d); d.querySelector("#crewCta").onclick=function(){ var e=$("aId"); if(e){ e.focus(); e.scrollIntoView({block:"center"}); } }; } } }catch(e){ console.warn("app-safe A2", e); }
+  return r; }; })(window.renderCrew);
+function sfLinks(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } }
+function sfSave(a){ try{ localStorage.setItem("sf_social_links", JSON.stringify(a)); }catch(e){} }
+function renderSfLinks(){
+  var ls=sfLinks();
+  var html=ls.length?ls.map(function(x,i){ return '<div class="row" style="margin:4px 0"><b>'+esc(x.platform)+'</b> <span class="mono">'+esc(x.handle)+'</span> <span class="badge">simulate</span> <button class="btn btn-danger" data-sfunlink="'+i+'">unlink</button></div>'; }).join(""):'<span class="mut">none yet — link one on the left.</span>';
+  var b=document.getElementById("sfLinkedBody"); if(b) b.innerHTML=html;
+  var s=document.getElementById("sfSetList"); if(s) s.innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sfunlink]"), function(btn){
+    btn.onclick=function(){ var i=+btn.getAttribute("data-sfunlink"); var ls=sfLinks(); var rm=ls[i]; if(!rm) return;
+      if(!confirm("Unlink "+rm.platform+" "+rm.handle+"?")){ return; }
+      ls.splice(i,1); sfSave(ls); renderSfLinks(); toast("unlinked","ok"); };
+  });
+}
+window.addEventListener("load", function(){
+  try{ setTimeout(function(){ var t=document.getElementById("tourOk"); if(t&&t.parentNode) t.parentNode.remove(); },12000); }catch(e){}
+  try{
+    var cards=document.querySelectorAll(".card"); var repo=null;
+    for(var i=0;i<cards.length;i++){ if(/WATCHED REPOS/i.test((cards[i].textContent||"").slice(0,40))){ repo=cards[i]; break; } }
+    if(repo&&!document.getElementById("sfSnapBtn")){ var b=document.createElement("button"); b.id="sfSnapBtn"; b.className="btn"; b.textContent="export crew snapshot"; b.style.marginTop="8px";
+      b.onclick=function(){ try{ var data={ts:new Date().toISOString(),agents:(window.STATE&&STATE.agents)||[],limits:(window.CFG&&CFG.limits)||{},repos:(window.CFG&&CFG.repos)||[],linked:(function(){ try{ return JSON.parse(localStorage.getItem("sf_social_links")||"[]"); }catch(e){ return []; } })()};
+        var bl=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stratofly-crew-snapshot.json"; a.click(); }catch(e){} };
+      repo.appendChild(b); }
+  }catch(e){}
+  try{
+    if(!document.getElementById("sfChainChip")){ jget("/api/memory/status").then(function(m){ var h=document.querySelector("header"); if(!h) return; var s=document.createElement("span"); s.id="sfChainChip"; s.className="badge"; s.style.marginLeft="8px"; s.textContent="chain: "+((m&&m.mode)||"local"); h.appendChild(s); }); }
+  }catch(e){}
+  try{
+    if(!document.getElementById("sfStageLabel")){ var h2=document.querySelector("header"); if(h2){ var d=document.createElement("span"); d.id="sfStageLabel"; d.className="mut"; d.style.cssText="margin-left:10px;font-size:10px"; d.textContent="early-stage · full release Jan 2027"; h2.appendChild(d); } }
+  }catch(e){}
+});
+
+window.__sfDraft={handle:"",plat:"X"};window.__sfReadDraft={plat:"hackernews",q:""};window.__sfReadLast=null;
+document.addEventListener("input", function(e){ try{ if(e.target&&e.target.id==="sfHandle") window.__sfDraft.handle=e.target.value; }catch(x){} });
+document.addEventListener("change", function(e){ try{ if(e.target&&e.target.id==="sfPlat") window.__sfDraft.plat=e.target.value; }catch(x){} });
+document.addEventListener("change", function(e){ try{ if(e.target&&e.target.id==="sfReadPlat") window.__sfReadDraft.plat=e.target.value; }catch(x){} });
+document.addEventListener("input", function(e){ try{ if(e.target&&e.target.id==="sfReadQuery") window.__sfReadDraft.q=e.target.value; }catch(x){} });
+document.addEventListener("click", function(e){
+  try{
+    var b=e.target; if(!b||!b.closest) return;
+    if(b.closest("#sfLink")){ var card=document.getElementById("sfConnectCard"); if(!card) return;
+      var pl=(card.querySelector("#sfPlat")||{}).value||window.__sfDraft.plat; var hd=((card.querySelector("#sfHandle")||{}).value||"").trim();
+      if(!hd){ toast("handle required","err"); return; }
+      var ls=sfLinks(); for(var k=0;k<ls.length;k++){ if(ls[k].platform===pl&&ls[k].handle===hd){ toast("already linked","err"); return; } }
+      ls.push({platform:pl,handle:hd,ts:new Date().toISOString(),mode:"simulate"}); sfSave(ls);
+      window.__sfDraft.handle=""; var inp=card.querySelector("#sfHandle"); if(inp) inp.value="";
+      renderSfLinks(); toast("linked (simulate): "+pl+" "+hd,"ok"); return; }
+    if(b.closest("#sfRead")){ var rc=document.getElementById("sfConnectCard"); if(!rc) return;
+      var rp=(rc.querySelector("#sfReadPlat")||{}).value||"hackernews"; var rq=((rc.querySelector("#sfReadQuery")||{}).value||"").trim();
+      var out=document.getElementById("sfReadOut"); if(out) out.textContent="reading "+rp+"..."; window.__sfReadLast={plat:rp,html:"<span class='mut'>reading "+rp+"...</span>"};
+      fetch("/api/connectors/read?platform="+encodeURIComponent(rp)+(rq?"&query="+encodeURIComponent(rq):"")+"&limit=5")
+      .then(function(r){return r.json();}).then(function(j){ if(!out) return;
+        if(!j.ok){ out.innerHTML='<span class="badge" style="color:var(--red);border-color:var(--red)">'+esc(j.error||"read failed")+'</span>'; window.__sfReadLast={plat:rp,html:out.innerHTML}; return; }
+        out.innerHTML=(j.items||[]).map(function(it){ return '<div class="evt"><b>'+esc((it.title||"").slice(0,80))+'</b>'+(it.url?' <a href="'+esc(it.url)+'" target="_blank" rel="noopener">open</a>':'')+'<div class="mut">'+esc(it.source||"")+'</div></div>'; }).join("")||'<span class="mut">empty (jujur: tidak ada item)</span>'; window.__sfReadLast={plat:rp,html:out.innerHTML};
+      }).catch(function(e){ if(out) out.textContent="read error: "+e.message; });
+      return; }
+    if(b.closest("#sfOpenSet")){ act("open-settings"); setTimeout(function(){ var s=document.getElementById("sfSetSection")||document.getElementById("sfPlatStatus"); if(s) s.scrollIntoView({block:"center"}); },150); return; }
+    var u=b.closest("[data-sfunlink]"); if(u){ var idx=+u.getAttribute("data-sfunlink"); var ls2=sfLinks(); var it=ls2[idx];
+      if(it&&confirm("Unlink "+it.platform+" "+it.handle+"?")){ ls2.splice(idx,1); sfSave(ls2); renderSfLinks(); toast("unlinked","ok"); } return; }
+  }catch(x){ console.warn("sfDeleg", x); }
+});
+window.addEventListener("load", function(){
+  try{
+    var tg=document.getElementById("teleGrid"); if(!tg) return;
+    var sync=function(){ try{ var inp=document.getElementById("sfHandle"); if(inp&&inp.value!==window.__sfDraft.handle) inp.value=window.__sfDraft.handle;
+      var sel=document.getElementById("sfPlat"); if(sel&&sel.value!==window.__sfDraft.plat) sel.value=window.__sfDraft.plat; var rs=document.getElementById("sfReadPlat"); if(rs&&rs.value!==window.__sfReadDraft.plat) rs.value=window.__sfReadDraft.plat; var rq2=document.getElementById("sfReadQuery"); if(rq2&&rq2.value!==window.__sfReadDraft.q) rq2.value=window.__sfReadDraft.q; var ro=document.getElementById("sfReadOut"); if(ro&&rs&&window.__sfReadLast&&window.__sfReadLast.plat===rs.value&&ro.innerHTML!==window.__sfReadLast.html){ ro.innerHTML=window.__sfReadLast.html; }
+      renderSfLinks(); }catch(x){} };
+    sync();
+    new MutationObserver(function(){ sync(); }).observe(tg,{childList:true});
+  }catch(x){}
+});
+function sfShowPack(id){
+  try{
+    var src=(window.PLUG&&PLUG.plugins&&PLUG.plugins.length)?PLUG:(window.__packsJ||{plugins:[]});
+    var p=null; var arr=src.plugins||[]; for(var i=0;i<arr.length;i++){ if(arr[i].id===id){ p=arr[i]; break; } }
+    if(!p){ if(window.toast) toast("pack not found","err"); return; }
+    var ov=document.getElementById("sfPackView");
+    if(!ov){ ov=document.createElement("div"); ov.id="sfPackView"; ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center";
+      ov.innerHTML='<div style="background:#0b0f14;border:1px solid #2a3441;border-radius:10px;max-width:640px;width:92%;max-height:80vh;overflow:auto;padding:16px"><div class="row" style="justify-content:space-between"><b id="sfPvName"></b><button class="btn" data-sfpv-close="1">close</button></div><div class="micro" id="sfPvMeta" style="margin:6px 0"></div><div class="mut" id="sfPvNotes" style="font-size:12px;margin:6px 0"></div><div class="micro" style="margin:10px 0 4px">PROMPT PACK (read-only; injected into persona when ON)</div><pre id="sfPvPack" style="white-space:pre-wrap;background:#111827;border:1px solid #2a3441;border-radius:8px;padding:10px;font-size:12px"></pre></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function(e){ if(e.target===ov||e.target.getAttribute&&e.target.getAttribute("data-sfpv-close")) ov.style.display="none"; });
+    }
+    ov.style.display="flex";
+    document.getElementById("sfPvName").textContent=p.name||p.id;
+    document.getElementById("sfPvMeta").innerHTML='<span class="badge">'+esc(p.category||"")+'</span> <span class="badge">'+esc(p.status||"")+'</span> '+(p.repo?'<a class="mono" href="'+esc(p.repo)+'" target="_blank" rel="noopener">'+esc(p.repo.replace("https://github.com/",""))+'</a>':'');
+    document.getElementById("sfPvNotes").textContent=p.notes||"";
+    document.getElementById("sfPvPack").textContent=p.prompt_pack||"(no prompt pack defined)";
+  }catch(e){ if(window.toast) toast("preview error","err"); }
+}
+document.addEventListener("click", function(e){ try{ var b=e.target&&e.target.closest?e.target.closest("[data-packview]"):null; if(b){ sfShowPack(b.getAttribute("data-packview")); } }catch(x){} });
+document.addEventListener("click", function(e){
+  try{
+    var b=e.target&&e.target.closest?e.target.closest("[data-upadd]"):null; if(!b) return;
+    var nm=(document.querySelector("[data-upname]")||{}).value||""; var cat=(document.querySelector("[data-upcat]")||{}).value||"ai-coding";
+    var pk=(document.querySelector("[data-uppack]")||{}).value||""; var rp=(document.querySelector("[data-uprepo]")||{}).value||"";
+    fetch("/api/plugins/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:nm,category:cat,pack:pk,repo:rp})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(j&&j.ok){ if(window.toast) toast("custom pack added: "+j.id,"ok");
+          if(window.loadPlugins) loadPlugins();
+          if(window.__packsEl){ fetch("/api/plugins").then(function(r){return r.json();}).then(function(jj){ window.__packsJ=jj; renderPacksView(window.__packsEl); }); }
+        } else { if(window.toast) toast((j&&j.error)||"add failed","err"); }
+      }).catch(function(){ if(window.toast) toast("add failed","err"); });
+  }catch(x){}
+});
+function grid(){var hs=document.querySelectorAll('h2');for(var i=0;i<hs.length;i++){if(/Live Crew/i.test(hs[i].textContent)){var c=hs[i].closest('.card')||hs[i].parentElement;return c.querySelector('.grid')||hs[i].nextElementSibling;}}return null;}
+var ROLE={};
+function roles(){fetch('/api/state').then(function(r){return r.json();}).then(function(s){(s.agents||[]).forEach(function(a){ROLE[a.id]=a.role;});}).catch(function(){});}
+roles(); setInterval(roles,15000);
+document.addEventListener('click',function(e){
+  var g=grid(); if(!g||e.target===g)return;
+  if(e.target.closest('button'))return;
+  var card=e.target; while(card&&card!==g&&card.parentElement!==g)card=card.parentElement;
+  if(!card||card===g)return;
+  var id=null,di=card.querySelector('[data-id]'); if(di)id=di.getAttribute('data-id');
+  if(!id){var b=card.querySelector('b');if(b)id=b.textContent.trim();}
+  if(!id){var m=card.textContent.match(/[A-Za-z0-9_\-]{2,}/);if(m)id=m[1];}
+  if(!id)return;
+  e.stopPropagation(); e.preventDefault();
+  location.href='/work?agent='+encodeURIComponent(id)+'&role='+encodeURIComponent(ROLE[id]||'');
+},true);
+})();
+</script>
+</body></html>

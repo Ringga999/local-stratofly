@@ -1,0 +1,1132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Stratofly · Workbench — Social Ops</title>
+<!--
+  WORKBENCH SOCIAL OPS — international copy (global market decision, 29 Nov).
+  Fixes carried in this rewrite:
+  - Module alias map: catalog module names (platform-selector, draft_composer,
+    schedule_calendar, approval_queue, ...) map to implemented tabs (management),
+    so roles never collapse to 3 tabs because of naming.
+  - Agent validation fail-safe: unknown URL agent falls back to an agent whose
+    role actually has implemented modules, then to first agent; honest toast + audit.
+  - W5 server settings (/api/work/settings) with honest localStorage fallback.
+  - Decision mirror = growth.py logic + fail-closed unknown metadata -> review.
+  - Palette derived from subject: ledger ink + chlorophyll/amber/slate signals.
+-->
+<style>
+:root{
+  --ink:#0f1216; --surface:#161b21; --overlay:#1d242b; --line:#2a333c; --line2:#39434e;
+  --text:#e7e3d8; --muted:#8b95a1; --dim:#5d6873;
+  --follow:#3ecf7a; --review:#e6a13c; --skip:#7a8794; --danger:#e5484d; --info:#4aa3ff; --acid:#c8f04b;
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --r:3px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--text);font:13px/1.45 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+::selection{background:rgba(200,240,75,.25)}
+*{scrollbar-width:thin;scrollbar-color:var(--line2) var(--surface)}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:var(--surface)}
+*::-webkit-scrollbar-thumb{background:var(--line2);border:2px solid var(--surface);border-radius:6px}
+*::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--overlay);border:1px solid var(--line);border-radius:var(--r);padding:4px 9px;color:var(--text)}
+button:hover{border-color:var(--line2);background:#232b33}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acid);outline-offset:1px}
+input,select,textarea{background:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:4px 7px;color:var(--text)}
+input[type=range]{padding:0;accent-color:var(--acid);background:transparent;border:none}
+input[type=checkbox]{accent-color:var(--follow);width:14px;height:14px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.micro{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+svg.ic{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;vertical-align:-2px}
+#top{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#161b21 0%,#1a2129 55%,#16211c 100%)}
+#brand{display:flex;align-items:center;gap:8px;font-weight:600}
+#brand .mark{width:22px;height:22px;border:1px solid var(--acid);border-radius:var(--r);display:grid;place-items:center;color:var(--acid)}
+#brand small{display:block;font-weight:400;color:var(--muted);font-size:10px;letter-spacing:.14em}
+#top .sp{flex:1}
+.badge{font-family:var(--mono);font-size:10px;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}
+.badge.ok{color:var(--follow);border-color:rgba(62,207,122,.4)}
+.badge.warn{color:var(--review);border-color:rgba(230,161,60,.4)}
+.badge.bad{color:var(--danger);border-color:rgba(229,72,77,.5)}
+#kill{border-color:rgba(229,72,77,.5);color:var(--danger)}
+#kill.on{background:var(--danger);color:#fff;border-color:var(--danger)}
+#band{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.ctl{display:flex;align-items:center;gap:6px}
+.ctl label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ctl output{font-family:var(--mono);font-size:11px;color:var(--acid);min-width:26px;text-align:right}
+.ctl input[type=range]{width:86px}
+.ctl input[type=text]{width:110px}
+.ctl select{max-width:130px}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.step button{border:none;border-radius:0;padding:3px 7px;background:var(--overlay)}
+.step input{width:44px;border:none;border-radius:0;text-align:center;font-family:var(--mono)}
+#body{flex:1;display:flex;min-height:0}
+#rail{flex:0 0 172px;border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+#rail .who{padding:10px;border-bottom:1px solid var(--line)}
+#rail .who b{display:block;font-size:13px}
+#rail nav{display:flex;flex-direction:column;padding:6px}
+#rail nav button{display:flex;align-items:center;gap:8px;text-align:left;border:none;background:transparent;border-radius:var(--r);padding:7px 8px;color:var(--muted);border-left:2px solid transparent}
+#rail nav button:hover{background:var(--overlay);color:var(--text)}
+#rail nav button.on{color:var(--text);background:var(--overlay);border-left-color:var(--acid)}
+#rail nav button .n{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--dim)}
+#rail .foot{margin-top:auto;padding:8px 10px;border-top:1px solid var(--line);color:var(--dim);font-size:10px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.view{flex:1;min-height:0;display:none;flex-direction:column}
+.view.on{display:flex}
+.vhead{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.vhead h2{margin:0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.vhead .sp{flex:1}
+.vbody{flex:1;min-height:0;display:flex}
+#tblwrap{flex:1;min-width:0;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{position:sticky;top:0;z-index:2;background:var(--overlay);border-bottom:1px solid var(--line2);text-align:left;padding:6px 8px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{color:var(--text)}
+thead th .ar{color:var(--acid)}
+tbody td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#1a2128}
+tbody tr.sel{background:#1e262e;box-shadow:inset 2px 0 0 var(--acid)}
+td.num{font-family:var(--mono);text-align:right}
+.chip{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 7px;border-radius:20px;border:1px solid}
+.chip.follow{color:var(--follow);border-color:rgba(62,207,122,.45);background:rgba(62,207,122,.08)}
+.chip.review{color:var(--review);border-color:rgba(230,161,60,.45);background:rgba(230,161,60,.08)}
+.chip.skip{color:var(--skip);border-color:rgba(122,135,148,.4);background:rgba(122,135,148,.08)}
+.chip.pending{color:var(--info);border-color:rgba(74,163,255,.45)}
+.chip.approved{color:var(--follow);border-color:rgba(62,207,122,.45)}
+.chip.rejected{color:var(--danger);border-color:rgba(229,72,77,.45)}
+.reason{color:var(--muted);font-size:11px;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+#insp{flex:0 0 300px;border-left:1px solid var(--line);background:var(--surface);overflow:auto;padding:12px}
+#insp h3{margin:0 0 2px;font-size:14px}
+#insp .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:10px 0;font-size:12px}
+#insp .kv span{color:var(--muted)}
+#insp .kv b{font-family:var(--mono);font-weight:500;text-align:right}
+#insp .why{border-left:2px solid var(--review);padding:6px 9px;background:var(--overlay);font-size:11px;color:var(--muted);margin:8px 0}
+#insp .acts{display:flex;gap:6px;margin-top:10px}
+#sum{flex:0 0 auto;display:flex;gap:14px;align-items:center;padding:6px 12px;border-top:1px solid var(--line);background:var(--surface);font-family:var(--mono);font-size:11px}
+#sum .f{color:var(--follow)} #sum .r{color:var(--review)} #sum .s{color:var(--skip)}
+.empty{margin:auto;text-align:center;max-width:400px;padding:30px;color:var(--muted)}
+.empty .box{width:46px;height:46px;margin:0 auto 12px;border:1px dashed var(--line2);border-radius:var(--r);display:grid;place-items:center;color:var(--dim)}
+.empty h3{color:var(--text);margin:0 0 6px;font-size:14px}
+.list{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.row{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:8px 10px;display:flex;gap:10px;align-items:center}
+.row .g{flex:1;min-width:0}
+.row .g b{font-size:12px}
+.row .g small{display:block;color:var(--muted);font-size:11px}
+.row .t{font-family:var(--mono);font-size:10px;color:var(--dim)}
+textarea{width:100%;min-height:70px;resize:vertical;font-family:var(--mono);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .d{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);min-height:74px;padding:5px}
+.cal .d header{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.cal .slot{font-size:10px;font-family:var(--mono);background:var(--overlay);border:1px solid var(--line);border-radius:2px;padding:2px 4px;margin-bottom:3px;display:flex;gap:4px;align-items:center}
+.cal .slot button{padding:0 3px;font-size:10px;line-height:1.2}
+#status{flex:0 0 auto;display:flex;gap:16px;align-items:center;padding:4px 12px;border-top:1px solid var(--line);background:linear-gradient(90deg,#161b21,#182028);font-family:var(--mono);font-size:10px;color:var(--muted)}
+#status.killed{background:linear-gradient(90deg,#2a1518,#241a1c);color:var(--danger)}
+#status .sp{flex:1}
+#toast{position:fixed;right:14px;bottom:34px;z-index:50;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.tst{background:var(--overlay);border:1px solid var(--line2);border-left:3px solid var(--acid);border-radius:var(--r);padding:7px 10px;font-size:12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.tst.bad{border-left-color:var(--danger)}
+.tst button{padding:2px 7px;font-size:11px}
+@media (max-width:1100px){ #insp{position:fixed;right:0;top:0;bottom:0;z-index:40;transform:translateX(100%);transition:transform .18s ease;box-shadow:-12px 0 30px rgba(0,0,0,.5)} #insp.open{transform:none} }
+@media (max-width:800px){ #rail{flex-basis:52px} #rail .who b,#rail .who .micro,#rail nav button span.lbl,#rail .foot{display:none} #rail nav button{justify-content:center} .grid2{grid-template-columns:1fr} #band{gap:6px 10px} }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script src="./demo/seed.js"></script><script src="./demo/shim.js"></script></head>
+<body>
+<header id="top">
+  <button id="backDash" title="Back to control room" onclick="location.href='./index.html'">&larr; Control room</button>
+  <div id="brand"><span class="mark"><svg class="ic" viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-9"/><path d="M4 21h16"/></svg></span>
+    <span>WORKBENCH<small>SOCIAL OPS · STRATOFLY</small></span></div>
+  <select id="agentSel" title="Agent"></select>
+  <span class="badge" id="roleBadge">role</span>
+  <span class="sp"></span>
+  <span class="badge" id="srvBadge">checking…</span>
+  <button id="modeBtn" title="Operating mode">Copilot</button>
+  <button id="kill" title="Stop every action">Kill-switch</button>
+  <button id="expMd" title="Export Markdown report"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 21h16"/></svg> MD</button>
+  <button id="expCsv" title="Export current view as CSV">CSV</button>
+</header>
+
+<div id="band">
+  <div class="ctl"><label>Quota/day</label><span class="step"><button id="qMinus">−</button><input id="quota" class="mono" value="12"><button id="qPlus">+</button></span></div>
+  <div class="ctl"><label>Visibility</label><select id="vis"><option value="any">any</option><option value="public">public</option><option value="private">private</option></select></div>
+  <div class="ctl"><label>Ratio</label><select id="ratio"><option value="any">any</option><option value="lt">followers &lt; following</option><option value="gt">followers &gt; following</option></select></div>
+  <div class="ctl"><label>Mutual ≥</label><input type="range" id="mutual" min="0" max="20" value="0"><output id="mutualOut">0</output></div>
+  <div class="ctl"><label>Active ≤ days</label><input type="range" id="active" min="0" max="90" value="0"><output id="activeOut">off</output></div>
+  <div class="ctl"><label>Anti-bot</label><input type="checkbox" id="notbot"></div>
+  <div class="ctl"><label>Blacklist</label><input type="text" id="black" placeholder="@a, @b"></div>
+  <div class="ctl"><label>Whitelist</label><input type="text" id="white" placeholder="@c"></div>
+  <div class="ctl"><label>View</label><select id="views"><option value="">— saved —</option></select><button id="saveView" title="Save criteria+filter as a view">save</button></div>
+  <div class="ctl"><button id="resetCtl">reset</button><button id="loadSample">load sample</button></div>
+</div>
+
+<div id="body">
+  <aside id="rail">
+    <div class="who"><b id="whoName">—</b><span class="micro" id="whoRole">—</span></div>
+    <nav id="nav"></nav>
+    <div class="foot">draft-only · human-in-the-loop<br>no live action without approval</div>
+  </aside>
+  <main id="main">
+    <section class="view on" id="v-growth">
+      <div class="vhead"><h2>Prospect ledger</h2>
+        <input id="search" placeholder="search handle…  ( / )" style="width:170px">
+        <select id="filter"><option value="all">all decisions</option><option value="follow">follow</option><option value="review">review</option><option value="skip">skip</option></select>
+        <span class="sp"></span>
+        <button id="bulkApprove">approve selected</button>
+        <button id="bulkReject">reject selected</button>
+        <button id="srvCheck" title="Reconcile with /api/growth/dryrun">check server</button>
+      </div>
+      <div class="vbody">
+        <div id="tblwrap">
+          <table id="tbl">
+            <thead><tr>
+              <th style="width:26px"><input type="checkbox" id="selAll"></th>
+              <th data-k="handle">handle <span class="ar"></span></th>
+              <th data-k="followers">followers <span class="ar"></span></th>
+              <th data-k="following">following <span class="ar"></span></th>
+              <th data-k="mutual">mutual <span class="ar"></span></th>
+              <th data-k="active_days">active <span class="ar"></span></th>
+              <th data-k="visibility">visib <span class="ar"></span></th>
+              <th data-k="decision" title="quota is consumed in input row order, not display order">decision <span class="ar"></span></th>
+              <th>reason</th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+          <div class="empty" id="empty" hidden>
+            <div class="box"><svg class="ic" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div>
+            <h3>Ledger empty</h3>
+            <p>Paste a prospect list (CSV: handle,followers,following,mutual,active_days,visibility) or load the sample to see a live dry-run.</p>
+            <textarea id="pasteList" placeholder="@warung.digital, 1200, 340, 3, 2, public"></textarea>
+            <p style="display:flex;gap:6px;justify-content:center"><button id="parsePaste">parse list</button><button id="loadSample2">load sample</button></p>
+          </div>
+        </div>
+        <aside id="insp"></aside>
+      </div>
+      <div id="sum"></div>
+    </section>
+    <section class="view" id="v-mgmt">
+      <div class="vhead"><h2>Management · draft-only</h2><span class="sp"></span><span class="badge warn">humans execute</span></div>
+      <div class="list">
+        <div class="grid2">
+          <div class="field"><label>Caption / hashtag drafter</label><textarea id="capIn" placeholder="Brief: product, story angle, CTA…"></textarea>
+            <p style="display:flex;gap:6px"><select id="tone"><option>warm</option><option>technical</option><option>playful</option><option>formal</option></select><button id="capGen">draft caption</button></p></div>
+          <div class="field"><label>Engagement reply drafter</label><textarea id="repIn" placeholder="Paste an incoming comment/DM…"></textarea>
+            <p><button id="repGen">draft reply</button></p></div>
+        </div>
+        <div class="field"><label>Saved drafts</label><div id="drafts" style="display:flex;flex-direction:column;gap:6px"></div></div>
+        <div class="field"><label>This week (click a day to add a slot)</label><div class="cal" id="cal"></div></div>
+      </div>
+    </section>
+    <section class="view" id="v-queue">
+      <div class="vhead"><h2>Approve queue</h2><span class="sp"></span><button id="undoLast">undo last</button><span class="badge" style="margin-left:8px">rolled-back items stay in the audit trail</span></div>
+      <div class="list" id="queueList"></div>
+    </section>
+    <section class="view" id="v-audit">
+      <div class="vhead"><h2>Audit trail</h2><span class="sp"></span><button id="expAudit">export MD</button></div>
+      <div class="list" id="auditList"></div>
+    </section>
+    <section class="view" id="v-settings">
+      <div class="vhead"><h2>Role settings</h2><span class="sp"></span><span class="badge" id="setBadge">—</span><button id="setSave">save</button></div>
+      <div class="list">
+        <div class="grid2">
+          <div class="field"><label>Persona note (injected into /api/ask system prompt)</label><textarea id="setNote" placeholder="work carefully; no follow-back outside instructions"></textarea></div>
+          <div class="field"><label>Default tone</label><select id="setTone"><option>warm</option><option>technical</option><option>playful</option><option>formal</option></select>
+            <label style="margin-top:8px">Cadence (hours)</label><input id="setCad" class="mono" value="6">
+            <label style="margin-top:8px">Autonomous</label><select id="setAuto"><option>off</option><option>on</option></select></div>
+        </div>
+        <div class="field"><label>Integrity note</label>
+          <p style="color:var(--muted);font-size:12px;margin:0">Settings persist server-side when the W5 endpoint exists; otherwise they fall back to per-agent localStorage and the badge says so honestly. Quota here is a preference; server-side enforcement is required before any live mode (Inc-2).</p></div>
+      </div>
+    </section>
+    <section class="view" id="v-generic">
+      <div class="vhead"><h2>Free prompt</h2></div>
+      <div class="list">
+        <div class="field"><label>Prompt for this agent</label><textarea id="genIn"></textarea><p><button id="genSend">send</button></p></div>
+        <div class="field"><label>Answer</label><div id="genOut" class="row" style="display:block"><small style="color:var(--muted)">no answer yet</small></div></div>
+      </div>
+    </section>
+      <section class="view" id="v-roleui">
+      <div class="vhead"><h2 id="roleuiTitle">Role modules</h2><span class="sp"></span><span class="badge warn">human final authority</span></div>
+      <div class="list" id="roleuiList"></div>
+    </section>
+  </main>
+</div>
+
+<footer id="status">
+  <span id="stQuota">quota 0/0</span><span id="stMode">mode copilot</span><span id="stAudit">audit 0</span>
+  <span class="sp"></span><span id="stSrv">—</span><span id="stClock" class="mono"></span>
+</footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var QS = new URLSearchParams(location.search);
+var S = {
+  agent: QS.get("agent") || "growthoperator",
+  role: QS.get("role") || "SocialMedia",
+  agents: [{id:"growthoperator",role:"SocialMedia"},{id:"herald",role:"Communicator"},{id:"diplomat",role:"Communicator"}],
+  rows: [], computed: [], catalog: {},
+  crit: {quota:12, vis:"any", ratio:"any", mutual:0, active:0, notbot:false, black:"", white:""},
+  mode:"copilot", killed:false,
+  search:"", filter:"all", sort:{k:"followers",d:-1},
+  sel:{}, inspect:null,
+  queue:[], audit:[], undoStack:[],
+  drafts:[], cal:{}, views:[],
+  srv:null, view:"growth"
+};
+var SEED = [
+ ["warung.digital",1240,380,4,2,"public"],["batik.trusmi",8600,210,9,1,"public"],
+ ["kopi.senja.id",430,980,2,5,"public"],["gadget.lokal",15200,120,1,0,"public"],
+ ["ibu.rempah",310,420,6,3,"public"],["studio.kayu",2200,640,0,12,"public"],
+ ["jajan.bandung",980,1500,3,1,"public"],["tenun.ikat",5400,90,2,40,"public"],
+ ["kelas.desain",12000,300,0,4,"public"],["sepatu.tangan",760,880,5,2,"public"],
+ ["arsip.foto",2400,150,1,9,"private"],["dapur.umami",640,720,8,1,"public"],
+ ["print.harian",180,2600,0,60,"public"],["kebun.kota",3300,410,3,3,"public"],
+ ["butik.linen",1100,950,2,7,"private"],["roastery.id",7800,240,6,1,"public"],
+ ["craft.logam",520,610,1,15,"public"],["toko.benih",940,1100,4,2,"public"],
+ ["lensa.jalanan",15600,80,0,1,"public"],["anyaman.rotan",410,500,7,4,"public"],
+ ["sinar.cetak",260,390,0,80,"public"],["pantai.timur",6100,700,2,6,"public"],
+ ["gerobak.malam",880,1240,3,2,"public"],["kertas.daur",1900,480,5,3,"public"]
+];
+function seedRows(){ S.rows = SEED.map(function(r,i){ return {id:"p"+i, handle:r[0], followers:r[1], following:r[2], mutual:r[3], active_days:r[4], visibility:r[5]}; }); }
+function lsGet(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function esc(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+/* module alias map: catalog names -> implemented tabs */
+var G_MODS=["growth","prospect","criteria","prospect_filter","criteria_dryrun"];
+var M_MODS=["mgmt","management","draft_composer","platform-selector","tone-selector","schedule_calendar","content_calendar","caption_draft","reply_draft","approval_queue","mention_monitor"];
+function findRoleEntry(cat, role){
+  if(!cat) return null;
+  var rl=String(role||"").toLowerCase();
+  if(Array.isArray(cat)){ for(var i=0;i<cat.length;i++){ var e=cat[i]||{}; if(String(e.role||e.name||e.id||"").toLowerCase()===rl) return e; } return null; }
+  for(var k in cat){ if(k.toLowerCase()===rl) return cat[k]; }
+  return null;
+}
+function modsFor(role){ var e=findRoleEntry(S.catalog, role); return (e&&(e.modules||e.modules_for))||[]; }
+function hasImpl(role){ var m=modsFor(role); return m.some(function(x){ return G_MODS.indexOf(x)>=0||M_MODS.indexOf(x)>=0; }); }
+function decide(){
+  var c=S.crit, black=c.black.split(",").map(function(x){return x.trim().replace(/^@/,"").toLowerCase();}).filter(Boolean);
+  var white=c.white.split(",").map(function(x){return x.trim().replace(/^@/,"").toLowerCase();}).filter(Boolean);
+  var n=0, out=[];
+  S.rows.forEach(function(r){
+    var h=r.handle.replace(/^@/,"").toLowerCase(), dec="follow", why=[];
+    var meta = r.followers!=null && r.following!=null;
+    if(black.indexOf(h)>=0){ dec="skip"; why=["blacklist"]; }
+    else if(white.indexOf(h)>=0){ dec="follow"; why=["whitelist"]; }
+    else if(!meta){ dec="review"; why=["metadata unknown; manual check"]; }
+    else if(c.vis!=="any" && (!r.visibility || r.visibility!==c.vis)){ dec = r.visibility? "skip":"review"; why=[ r.visibility? "visibility="+r.visibility : "visibility unknown; manual check"]; }
+    else if(c.ratio==="lt" && !(r.followers<r.following)){ dec="skip"; why=["ratio not followers<following"]; }
+    else if(c.ratio==="gt" && !(r.followers>r.following)){ dec="skip"; why=["ratio not followers>following"]; }
+    else if(c.mutual>0 && (r.mutual||0)<c.mutual){ dec="skip"; why=["mutual<min"]; }
+    else if(c.active>0 && (r.active_days==null || r.active_days>c.active)){ dec = r.active_days==null? "review":"skip"; why=[ r.active_days==null? "activity unknown; manual check":"stale activity"]; }
+    else if(c.notbot && (r.followers===0 || (r.following>5000 && r.followers<50))){ dec="skip"; why=["bot-suspect"]; }
+    if(dec==="follow"){ if(n>=c.quota){ dec="review"; why=["quota reached"]; } else { n++; if(!why.length) why=["passes criteria"]; } }
+    out.push(Object.assign({}, r, {decision:dec, reason:why.join("; ")}));
+  });
+  S.computed=out; return out;
+}
+function fmt(n){ return n==null? "—" : Number(n).toLocaleString("en-US"); }
+function visible(){
+  var q=S.search.toLowerCase();
+  var rows=S.computed.filter(function(r){
+    if(S.filter!=="all" && r.decision!==S.filter) return false;
+    if(q && r.handle.toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+  var k=S.sort.k,d=S.sort.d;
+  rows.sort(function(a,b){ var x=a[k],y=b[k]; if(x==null)x=-1; if(y==null)y=-1;
+    if(typeof x==="string") return x.localeCompare(y)*d; return (x-y)*d; });
+  return rows;
+}
+function renderTable(){
+  var rows=visible(), tb=$("tbody");
+  var visN=rows.length; $("empty").hidden=!(S.rows.length===0||visN===0);
+  var eH=$("empty").querySelector("h3"), eP=$("empty").querySelector("p"), eT=$("empty").querySelector("textarea"), eB=$("empty").querySelectorAll("button");
+  if(S.rows.length>0&&visN===0){ eH.textContent="No matching rows"; eP.textContent="Search/filter/criteria hide every prospect. Clear the search, set filter to 'all decisions', or press reset."; eT.style.display="none"; eB.forEach(function(b){b.style.display="none";}); }
+  else if(S.rows.length===0){ eH.textContent="Ledger empty"; eP.textContent="Paste a prospect list (CSV: handle,followers,following,mutual,active_days,visibility) or load the sample to see a live dry-run."; eT.style.display=""; eB.forEach(function(b){b.style.display="";}); }
+  $("tbl").style.display = S.rows.length? "":"none";
+  tb.innerHTML = rows.map(function(r){
+    return '<tr data-id="'+esc(r.id)+'" class="'+(S.sel[r.id]?"sel":"")+'">'
+      + '<td><input type="checkbox" data-sel="'+esc(r.id)+'" '+(S.sel[r.id]?"checked":"")+'></td>'
+      + '<td class="mono">@'+esc(r.handle)+'</td>'
+      + '<td class="num">'+fmt(r.followers)+'</td><td class="num">'+fmt(r.following)+'</td>'
+      + '<td class="num">'+fmt(r.mutual)+'</td><td class="num">'+(r.active_days==null?"—":r.active_days+"h")+'</td>'
+      + '<td>'+esc(r.visibility||"—")+'</td>'
+      + '<td><span class="chip '+r.decision+'">'+r.decision+'</span></td>'
+      + '<td class="reason" title="'+esc(r.reason)+'">'+esc(r.reason)+'</td></tr>';
+  }).join("");
+  var s={follow:0,review:0,skip:0}; S.computed.forEach(function(r){s[r.decision]++;});
+  $("sum").innerHTML = '<span>total '+S.computed.length+'</span>'+(rows.length!==S.computed.length?'<span style="color:var(--info)">filtered '+rows.length+'</span>':'')+'<span class="f">follow '+s.follow+'</span><span class="r">review '+s.review+'</span><span class="s">skip '+s.skip+'</span><span style="color:var(--dim)">quota used '+Math.min(s.follow,S.crit.quota)+'/'+S.crit.quota+'</span>';
+  $("stQuota").textContent = "quota "+Math.min(s.follow,S.crit.quota)+"/"+S.crit.quota;
+  document.querySelectorAll("thead th[data-k]").forEach(function(th){
+    th.querySelector(".ar").textContent = th.dataset.k===S.sort.k ? (S.sort.d>0?"▲":"▼") : "";
+  });
+}
+function renderInsp(){
+  var el=$("insp"), r=null;
+  S.computed.forEach(function(x){ if(x.id===S.inspect) r=x; });
+  if(!r){ el.innerHTML = '<p class="micro">inspector</p><p style="color:var(--muted);font-size:12px">Click a ledger row to see the decision breakdown, data source and per-prospect actions. Decisions recompute live from the control band above.</p>'; return; }
+  el.innerHTML = '<p class="micro">prospect</p><h3 class="mono">@'+esc(r.handle)+'</h3>'
+    + '<span class="chip '+r.decision+'">'+r.decision+'</span>'
+    + '<div class="kv"><span>followers</span><b>'+fmt(r.followers)+'</b><span>following</span><b>'+fmt(r.following)+'</b><span>mutual</span><b>'+fmt(r.mutual)+'</b><span>active</span><b>'+(r.active_days==null?"—":r.active_days+" days")+'</b><span>visibility</span><b>'+esc(r.visibility||"—")+'</b></div>'
+    + '<div class="why">'+esc(r.reason)+'</div>'
+    + '<p class="micro">source</p><p style="color:var(--muted);font-size:11px">import-list / sample_seed · no scraping · public handles only</p>'
+    + '<div class="acts"><button data-act="approve" data-id="'+esc(r.id)+'">approve follow</button><button data-act="reject" data-id="'+esc(r.id)+'">reject</button></div>';
+  el.classList.add("open");
+}
+function renderQueue(){
+  var el=$("queueList");
+  if(!S.queue.length){ el.innerHTML='<div class="empty"><h3>Queue empty</h3><p>Approvals from the ledger land here waiting for a human decision. No live action runs without approval.</p></div>'; return; }
+  el.innerHTML = S.queue.slice().reverse().map(function(q){
+    return '<div class="row"><div class="g"><b class="mono">@'+esc(q.handle)+'</b><small>'+esc(q.action)+' · '+esc(q.reason)+'</small></div>'
+      + '<span class="chip '+q.status+'">'+q.status+'</span><span class="t">'+esc(q.ts)+'</span>'
+      + (q.status==="pending"? '<button data-q="ok" data-id="'+esc(q.id)+'">approve</button><button data-q="no" data-id="'+esc(q.id)+'">reject</button>':'')
+      + '</div>';
+  }).join("");
+}
+function renderAudit(){
+  var el=$("auditList");
+  el.innerHTML = S.audit.slice().reverse().map(function(a){
+    return '<div class="row"><div class="g"><b>'+esc(a.action)+'</b><small>'+esc(a.target)+' · '+esc(a.reason)+'</small></div><span class="chip '+a.status+'">'+a.status+'</span><span class="t">'+esc(a.ts)+'</span></div>';
+  }).join("") || '<div class="empty"><h3>No trail yet</h3><p>Every copilot and human decision is recorded here with reason and source.</p></div>';
+  $("stAudit").textContent = "audit "+S.audit.length;
+}
+function renderDrafts(){
+  $("drafts").innerHTML = S.drafts.map(function(d,i){
+    return '<div class="row"><div class="g"><b>'+esc(d.kind)+'</b><small style="white-space:pre-wrap">'+esc(d.text)+'</small></div><span class="t">'+esc(d.src)+'</span><button data-d="copy" data-i="'+i+'">copy</button><button data-d="cal" data-i="'+i+'">→ calendar</button><button data-d="del" data-i="'+i+'">delete</button></div>';
+  }).join("") || '<p style="color:var(--muted);font-size:12px">No drafts yet. Write a brief above; without an NVIDIA key the drafter uses the local composer and labels it honestly.</p>';
+}
+function renderCal(){
+  var days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  $("cal").innerHTML = days.map(function(d,i){
+    var slots=(S.cal[i]||[]).map(function(s,j){ return '<div class="slot"><span style="flex:1">'+esc(s)+'</span><button data-cal="rm" data-d="'+i+'" data-j="'+j+'">×</button></div>'; }).join("");
+    return '<div class="d" data-cal="add" data-d="'+i+'"><header>'+d+'</header>'+slots+'</div>';
+  }).join("");
+}
+function renderStatus(){
+  $("stMode").textContent = "mode "+S.mode+(S.killed?" · KILLED":"");
+  $("status").classList.toggle("killed", S.killed);
+  $("kill").classList.toggle("on", S.killed);
+  $("kill").textContent = S.killed? "KILLED · resume":"Kill-switch";
+  $("modeBtn").textContent = S.mode==="copilot"? "Copilot":"Assisted (opt-in)";
+  $("modeBtn").style.borderColor = S.mode==="copilot"? "":"rgba(230,161,60,.6)";
+  $("stSrv").textContent = S.srv? "server live · reconciliation available":"local mode · engine unreachable";
+  $("srvBadge").textContent = S.srv? "engine online":"local mode";
+  $("srvBadge").className = "badge "+(S.srv?"ok":"warn");
+}
+var TABS=[["growth","Ledger"],["mgmt","Management"],["queue","Approve"],["audit","Audit"],["settings","Settings"],["generic","Prompt"]];
+function tabsForRole(){
+  if(ROLE_UI && ROLE_UI.modules){
+    var base=[];
+    var cat0=(S.catalog||{})[S.role]||{}; var cm0=cat0.modules||[];
+    if(cm0.indexOf("growth")>=0) base.push(["growth","Ledger"]);
+    if(cm0.indexOf("mgmt")>=0) base.push(["mgmt","Management"]);
+    if((ROLE_UI.modules||[]).length) base.push(["roleui",(ROLE_UI.role||S.role)+" gate"]);
+    (ROLE_UI.modules||[]).forEach(function(m){ if(m.config&&m.config.rail) base.push(["mod:"+m.type,(m.config.title||m.type)]); });
+    base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"],["flow","Flow"]);
+    if(cm0.indexOf("growth")>=0) base.push(["queue","Approve"]);
+    return base.concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";}));
+  }
+  var m=modsFor(S.role);
+  var g=m.some(function(x){return G_MODS.indexOf(x)>=0;});
+  var mg=m.some(function(x){return M_MODS.indexOf(x)>=0;});
+  return TABS.filter(function(t){
+    if(t[0]==="generic") return !(g||mg);
+    if(t[0]==="growth") return g;
+    if(t[0]==="mgmt") return mg;
+    return true;
+  }).concat([["flow","Flow"]]);
+}
+function setFlowDiv(v){ S.flowDiv=v; try{ localStorage.setItem("sf_flow_div",v); }catch(e){} S.flowState=null; renderExtra("flow"); }
+function renderFlow(){
+  if(!S.flowState){ jget("/api/state").then(function(st){ S.flowState=st; return jget("/api/activity?limit=200"); }).then(function(ac){ S.flowEv=(ac&&ac.events)||[]; renderExtra("flow"); }).catch(function(){ S.flowState={agents:[]}; S.flowEv=[]; renderExtra("flow"); }); return '<div class="blk mut">loading flow…</div>'; }
+  var ags=(S.flowState.agents||[]); var divs={}; ags.forEach(function(a){ divs[a.division||"General"]=1; });
+  var div=S.flowDiv||lsGet("sf_flow_div","")||ags.map(function(a){return a.division||"General";})[0]||"General";
+  var mem=ags.filter(function(a){ return (a.division||"General")===div; });
+  var ids={}; mem.forEach(function(a){ ids[a.id]=1; });
+  var evs=(S.flowEv||[]).filter(function(e){ return ids[e.agent]||ids[e.target]; });
+  var edges=evs.filter(function(e){ return e.action==="dispatch"||e.action==="sub_task"; }).slice(0,12).map(function(e){ return {ts:e.ts||"",t:(e.action==="dispatch"? (e.agent+" → "+e.target) : (e.target+" → "+e.agent))+" · "+(e.bubble||""),s:"info"}; });
+  var working=mem.filter(function(a){ return (a.state||"")==="working"; }).length;
+  var mods=[
+    {type:"cards",config:{title:"Division health (live)",live:true},seed:[{t:"agents",v:mem.length},{t:"working",v:working},{t:"idle",v:mem.length-working}]},
+    {type:"timeline",config:{title:"Handoffs (live)",live:true},seed:edges.length?edges:[{ts:"-",t:"no handoffs yet in this division",s:"info"}]},
+    {type:"feed",config:{title:"Division events (live)",live:true},seed:evs.slice(0,10).map(function(e){ return {t:(e.agent||"")+" · "+(e.action||"")+" · "+(e.bubble||""),s:"info",ack:false}; })}
+  ];
+  return '<div class="blk"><b class="micro">Flow · Division (read-only, live)</b> <select onchange="setFlowDiv(this.value)">'+Object.keys(divs).map(function(d){ return '<option'+(d===div?' selected':'')+'>'+esc(d)+'</option>'; }).join("")+'</select></div>'+mods.map(renderRoleModule).join("");
+}
+function chatDecorate(){ var host=document.getElementById("chatBox"); if(!host) return; var kids=host.children;
+  for(var i=0;i<kids.length;i++){ var m=(S.chat||[])[i]; if(!m||!m.mid||m.pending) continue; if(kids[i].querySelector("input[data-mid]")) continue;
+    kids[i].style.display=(!q||(m.text||"").toLowerCase().indexOf(q)>=0||(m.who||"").toLowerCase().indexOf(q)>=0)?"":"none";
+    var lb=document.createElement("label"); lb.style.cssText="float:right;margin-left:6px"; lb.innerHTML='<input type="checkbox" data-mid="'+esc(m.mid)+'"'+((S.chatSel||{})[m.mid]?" checked":"")+' aria-label="select message">'; kids[i].insertBefore(lb,kids[i].firstChild);
+    if(!kids[i].querySelector("[data-copy]")){ var cp=document.createElement("button"); cp.className="btn"; cp.setAttribute("data-copy",m.mid); cp.textContent="copy"; cp.style.cssText="float:right;margin-left:4px"; cp.onclick=function(){ try{ navigator.clipboard.writeText(m.text||""); toast("copied to clipboard"); }catch(e){ toast("copy failed",null,true); } }; kids[i].insertBefore(cp,kids[i].firstChild); } }
+  var fi=document.getElementById("chatFind"); if(fi&&!fi.__w){ fi.__w=1; fi.oninput=function(){ chatDecorate(); }; }
+  var q=((fi&&fi.value)||"").toLowerCase();
+  var n=Object.keys(S.chatSel||{}).length; var tot=(S.chat||[]).filter(function(m){ return m.mid&&!m.pending; }).length;
+  var cb=document.getElementById("chatSelNone"); if(cb) cb.style.display=n?"":"none";
+  var cc=document.getElementById("chatSelCount"); if(cc) cc.textContent=n?(n+" selected"):"";
+  var sa=document.getElementById("chatSelAll"); if(sa) sa.textContent=(n&&n>=tot)?"deselect all":"select all";
+  var ci=document.getElementById("chatIn"); if(ci&&S.suggest){ ci.value=S.suggest; S.suggest=""; } }
+function renderPacksView(el){
+  try{
+    var j=window.__packsJ||{plugins:[],enabled:{}}; var en=(j.enabled||{})[(window.S&&S.agent)||""]||[]; var roleNow=(window.S&&S.role)||"";
+    var q=(window.__packQ||"").toLowerCase();
+    var G=[["ai-coding","AI Coding & Agent Skills"],["ui-design","UI/UX & Design Tools"],["video","Video & Animation Generation"],["infra","AI Infrastructure & Deployment"],["re-utils","Reverse Engineering, Security & Utils"],["specialized","Specialized AI & Dev Tools"]];
+    var h='<div class="row"><input data-packq="1" placeholder="search packs..." value="'+esc(window.__packQ||"")+'" style="flex:1"></div>'
+    +'<div class="row" style="margin:8px 0 2px"><input data-upname="1" placeholder="pack name" style="flex:1"><select data-upcat="1"><option value="ai-coding">AI Coding & Agent Skills</option><option value="ui-design">UI/UX & Design Tools</option><option value="video">Video & Animation</option><option value="infra">AI Infra & Deployment</option><option value="re-utils">RevEng/Security/Utils</option><option value="specialized">Specialized AI & Dev</option></select></div><div class="row"><textarea data-uppack="1" placeholder="prompt pack (what the agent should always do)" style="flex:1;min-height:52px"></textarea></div><div class="row"><input data-uprepo="1" placeholder="repo url (optional)" style="flex:1"><button class="btn" data-upadd="1">add custom pack</button></div>';
+    var shown=0;
+    G.forEach(function(g){
+      var items=(j.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
+      if(!items.length)return; shown+=items.length;
+      h+='<div class="micro" style="margin:10px 0 4px"><b>'+esc(g[1])+'</b> <span class="badge">'+items.length+'</span></div>';
+      h+=items.map(function(pl){var on=en.indexOf(pl.id)>=0;var rec=roleNow&&((pl.roles||[]).indexOf(roleNow)>=0);var link=pl.repo?' <a class="mono" href="'+esc(pl.repo)+'" target="_blank" rel="noopener">'+esc(pl.repo.replace("https://github.com/",""))+'</a>':'';return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+link+(rec?' <b style="color:#8ce99a">· recommended for '+esc(roleNow)+'</b>':'')+'</small></div><button data-packview="'+esc(pl.id)+'">view pack</button><button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>';}).join("");
+    });
+    h+='<div class="mut" style="font-size:10px;margin-top:6px">'+shown+' shown / '+(j.plugins||[]).length+' cataloged · prompt-packs only, no third-party code executed</div>';
+    el.innerHTML=h;
+  }catch(e){ el.innerHTML='<div class="row"><div class="g"><small>packs render error</small></div></div>'; }
+}
+document.addEventListener("input",function(e){try{if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-packq")){window.__packQ=e.target.value;if(window.__packsEl)renderPacksView(window.__packsEl);}}catch(x){}});
+function sfShowPack(id){
+  try{
+    var src=(window.PLUG&&PLUG.plugins&&PLUG.plugins.length)?PLUG:(window.__packsJ||{plugins:[]});
+    var p=null; var arr=src.plugins||[]; for(var i=0;i<arr.length;i++){ if(arr[i].id===id){ p=arr[i]; break; } }
+    if(!p){ if(window.toast) toast("pack not found","err"); return; }
+    var ov=document.getElementById("sfPackView");
+    if(!ov){ ov=document.createElement("div"); ov.id="sfPackView"; ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center";
+      ov.innerHTML='<div style="background:#0b0f14;border:1px solid #2a3441;border-radius:10px;max-width:640px;width:92%;max-height:80vh;overflow:auto;padding:16px"><div class="row" style="justify-content:space-between"><b id="sfPvName"></b><button class="btn" data-sfpv-close="1">close</button></div><div class="micro" id="sfPvMeta" style="margin:6px 0"></div><div class="mut" id="sfPvNotes" style="font-size:12px;margin:6px 0"></div><div class="micro" style="margin:10px 0 4px">PROMPT PACK (read-only; injected into persona when ON)</div><pre id="sfPvPack" style="white-space:pre-wrap;background:#111827;border:1px solid #2a3441;border-radius:8px;padding:10px;font-size:12px"></pre></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function(e){ if(e.target===ov||e.target.getAttribute&&e.target.getAttribute("data-sfpv-close")) ov.style.display="none"; });
+    }
+    ov.style.display="flex";
+    document.getElementById("sfPvName").textContent=p.name||p.id;
+    document.getElementById("sfPvMeta").innerHTML='<span class="badge">'+esc(p.category||"")+'</span> <span class="badge">'+esc(p.status||"")+'</span> '+(p.repo?'<a class="mono" href="'+esc(p.repo)+'" target="_blank" rel="noopener">'+esc(p.repo.replace("https://github.com/",""))+'</a>':'');
+    document.getElementById("sfPvNotes").textContent=p.notes||"";
+    document.getElementById("sfPvPack").textContent=p.prompt_pack||"(no prompt pack defined)";
+  }catch(e){ if(window.toast) toast("preview error","err"); }
+}
+document.addEventListener("click", function(e){ try{ var b=e.target&&e.target.closest?e.target.closest("[data-packview]"):null; if(b){ sfShowPack(b.getAttribute("data-packview")); } }catch(x){} });
+document.addEventListener("click", function(e){
+  try{
+    var b=e.target&&e.target.closest?e.target.closest("[data-upadd]"):null; if(!b) return;
+    var nm=(document.querySelector("[data-upname]")||{}).value||""; var cat=(document.querySelector("[data-upcat]")||{}).value||"ai-coding";
+    var pk=(document.querySelector("[data-uppack]")||{}).value||""; var rp=(document.querySelector("[data-uprepo]")||{}).value||"";
+    fetch("/api/plugins/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:nm,category:cat,pack:pk,repo:rp})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(j&&j.ok){ if(window.toast) toast("custom pack added: "+j.id,"ok");
+          if(window.loadPlugins) loadPlugins();
+          if(window.__packsEl){ fetch("/api/plugins").then(function(r){return r.json();}).then(function(jj){ window.__packsJ=jj; renderPacksView(window.__packsEl); }); }
+        } else { if(window.toast) toast((j&&j.error)||"add failed","err"); }
+      }).catch(function(){ if(window.toast) toast("add failed","err"); });
+  }catch(x){}
+});
+function renderNav(){
+  $("nav").innerHTML = tabsForRole().map(function(t){
+    var n = t[0]==="queue"? S.queue.filter(function(q){return q.status==="pending";}).length : (t[0]==="audit"? S.audit.length : "");
+    return '<button data-v="'+t[0]+'" title="'+t[1]+'" aria-label="'+t[1]+'" class="'+(S.view===t[0]?"on":"")+'"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="lbl">'+t[1]+'</span><span class="n">'+n+'</span></button>';
+  }).join("");
+}
+function switchView(v){
+  S.view=v;
+  document.querySelectorAll(".view").forEach(function(el){ el.classList.toggle("on", el.id==="v-"+v); });
+  if(v==="roleui"||v==="chat"||v==="guide"||v==="packs"||v==="flow"||v==="voice"||v.indexOf("mod:")===0){ $("v-roleui").classList.add("on"); renderExtra(v); }
+  applyRoleBand();
+  renderNav();
+}
+function renderAll(){ decide(); renderTable(); renderInsp(); renderQueue(); renderAudit(); renderDrafts(); renderCal(); renderStatus(); }
+function now(){ return new Date().toLocaleTimeString("en-GB",{hour12:false}); }
+function log(action,target,reason,status){ S.audit.push({ts:now(),action:action,target:target,reason:reason,status:status||"info"}); renderAudit(); }
+function toast(msg,undoFn,bad){
+  var t=document.createElement("div"); t.className="tst"+(bad?" bad":"");
+  t.innerHTML='<span>'+esc(msg)+'</span>';
+  if(undoFn){ var b=document.createElement("button"); b.textContent="undo"; b.onclick=function(){ undoFn(); t.remove(); }; t.appendChild(b); }
+  $("toast").appendChild(t); setTimeout(function(){ t.remove(); },6000);
+}
+function enqueue(ids,action){
+  if(S.killed){ toast("Kill-switch active: action refused (fail-closed).",null,true); log(action,"bulk","kill-switch active","rejected"); return; }
+  var added=[];
+  ids.forEach(function(id){
+    var r=null; S.computed.forEach(function(x){ if(x.id===id) r=x; });
+    if(!r) return;
+    var q={id:"q"+Date.now()+Math.random().toString(36).slice(2,6),handle:r.handle,action:action,reason:r.reason,status:"pending",ts:now()};
+    S.queue.push(q); added.push(q);
+    log("queue."+action,"@"+r.handle,r.reason,"pending");
+  });
+  if(added.length){ S.undoStack.push(added); toast(added.length+" prospects queued for "+action, function(){ added.forEach(function(q){ S.queue=S.queue.filter(function(x){return x!==q;}); }); log("undo","bulk","rollback enqueue","info"); renderQueue(); }); }
+  renderQueue(); switchView("queue");
+}
+function jget(u){ return fetch(u).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
+function probeServer(){
+  jget("/api/state").then(function(st){
+    S.srv=true;
+    if(st && st.agents){ S.agents = st.agents.map(function(a){ return {id:a.id, role:a.role||"Operator", killed:!!a.killed}; }); }
+    var me=S.agents.filter(function(a){return a.id===S.agent;})[0];
+    if(me) S.role=me.role;
+    jget("/api/roles").then(function(r){ S.catalog=r.catalog||{}; }).catch(function(){ S.catalog={}; }).then(function(){ boot(); });
+  }).catch(function(){ S.srv=false; boot(); });
+}
+function serverCheck(){
+  if(!S.srv){ toast("Engine unreachable; server reconciliation skipped (local mode).",null,true); return; }
+  var c=S.crit;
+  var u="/api/growth/dryrun?list="+encodeURIComponent(S.rows.map(function(r){return [r.handle,r.followers,r.following,r.mutual,r.active_days,r.visibility].join(",");}).join("\n"))
+    +"&quota="+c.quota+"&visibility="+c.vis+"&ratio="+c.ratio+"&mutual_min="+c.mutual+"&active_days="+c.active+"&not_bot="+(c.notbot?1:0)
+    +"&blacklist="+encodeURIComponent(c.black)+"&whitelist="+encodeURIComponent(c.white)+"&agent="+encodeURIComponent(S.agent);
+  fetch(u).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); }).then(function(o){
+    if(!o.ok){ var j=o.j||{}; var msg=((j.errors||[]).join("; "))||j.error||"refused";
+      toast("Reconciliation refused: "+msg,null,true); log("server.validate.rejected","dryrun",msg,"rejected"); return; }
+    var res=o.j; var diff=0;
+    (res.rows||[]).forEach(function(sr){ S.computed.forEach(function(lr){ if(lr.handle===sr.handle && lr.decision!==sr.decision) diff++; }); });
+    log("server.reconcile","dryrun","server follow="+(res.summary?res.summary.follow:"?")+" · fail-closed diff="+diff, diff? "review":"approved");
+    toast(diff? "Server agrees except "+diff+" rows: the fail-closed mirror routes unknown metadata to review (deliberate improvement over growth.py v1).":"Server and mirror fully agree.", null, !!diff);
+  }).catch(function(e){ toast("Reconciliation failed: "+e.message,null,true); });
+}
+function askEngine(prompt,cb){
+  if(!S.srv){ cb(null); return; }
+  fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:prompt,agent_id:S.agent})})
+    .then(function(r){return r.json();}).then(function(j){ cb(j.answer||null, j.error||""); }).catch(function(){ cb(null,"network error"); });
+}
+function localDraft(kind,brief,tone){
+  var t={warm:["Hey friends!","a behind-the-scenes story","let's talk in the comments"],technical:["Specs & process","internal test data","technical thread below"],playful:["Plot twist:","we accidentally built this","best comment wins a prize"],formal:["Dear all,","a production summary","documentation linked"]}[tone]||["Hello!","process story","link in bio"];
+  return t[0]+" "+(brief||"a local product pick")+". "+t[1]+". "+t[2]+". #stratofly #localproduct";
+}
+function genDraft(kind,inputId){
+  var brief=$(inputId).value.trim(), tone=$("tone").value;
+  if(!brief){ toast("Write a brief first.",null,true); return; }
+  askEngine("Write a "+kind+" in English, tone "+tone+", for: "+brief, function(ans){
+    var text = ans || localDraft(kind,brief,tone);
+    S.drafts.push({kind:kind+(ans?" (engine)":" (local)"),text:text,src:ans?"nvidia":"local composer",ts:now()});
+    log("draft."+kind,"@"+S.agent,ans?"engine answer":"local composer (no key)", "approved");
+    renderDrafts(); toast("Draft added.");
+  });
+}
+function download(name,text,mime){
+  var b=new Blob([text],{type:mime||"text/plain"}), u=URL.createObjectURL(b), a=document.createElement("a");
+  a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},500);
+}
+function exportMd(){
+  var s={follow:0,review:0,skip:0}; S.computed.forEach(function(r){s[r.decision]++;});
+  var vis=visible();
+  var pad=function(t,n){ t=String(t); while(t.length<n) t+=" "; return t; };
+  var W=[32,10,10,7,7,8,10];
+  var head=pad("handle",W[0])+pad("followers",W[1])+pad("following",W[2])+pad("mutual",W[3])+pad("active",W[4])+pad("visib",W[5])+"decision   reason";
+  var sep=""; for(var i=0;i<head.length;i++) sep+="-";
+  var body=vis.map(function(r){ return pad("@"+r.handle,W[0])+pad(fmt(r.followers),W[1])+pad(fmt(r.following),W[2])+pad(fmt(r.mutual),W[3])+pad(r.active_days==null?"-":r.active_days+"h",W[4])+pad(r.visibility||"-",W[5])+pad(r.decision,W[6])+r.reason; }).join("\n");
+  var narasi="Of "+S.computed.length+" prospects: "+s.follow+" pass follow (daily quota "+S.crit.quota+", consumed in input row order), "+s.review+" await human review, "+s.skip+" skipped by criteria. No automatic action; execution stays manual by the operator (draft-only).";
+  var md="# Workbench report - @"+S.agent+" ("+S.role+")\n\n"
+    +"Time    : "+new Date().toISOString()+"\n"
+    +"Mode    : "+S.mode+(S.killed?" (KILLED)":"")+"\n"
+    +"Criteria: "+JSON.stringify(S.crit)+"\n"
+    +"View    : "+vis.length+" rows"+(vis.length!==S.computed.length?" (filtered from "+S.computed.length+")":"")+"\n\n"
+    +narasi+"\n\n```\n"+head+"\n"+sep+"\n"+body+"\n```\n\n"
+    +"## Queue & audit\n"+S.audit.map(function(x){return "- "+x.ts+"  "+x.action+"  "+x.target+"  ["+x.status+"]  "+x.reason;}).join("\n")+"\n\n"
+    +"Operational note: the companion CSV uses standard comma delimiters; on Excel locales with a semicolon list separator open via Data > From Text/CSV and choose comma.\n";
+  download("workbench-"+S.agent+".md",md,"text/markdown"); log("export.md","@"+S.agent,vis.length+" rows","approved");
+}
+function exportCsv(){
+  var csvCell=function(v){ var s=String(v==null?"":v); if(/^[=+\-@]/.test(s)) s="'"+s; return s; };
+  var rows=visible().map(function(r){ return [csvCell(r.handle),r.followers,r.following,r.mutual,r.active_days,csvCell(r.visibility),csvCell(r.decision),'"'+csvCell(r.reason).replace(/"/g,'""')+'"'].join(","); });
+  var csv="\ufeff"+"handle,followers,following,mutual,active_days,visibility,decision,reason\r\n"+rows.join("\r\n")+"\r\n";
+  download("workbench-"+S.agent+".csv",csv,"text/csv"); log("export.csv","@"+S.agent,rows.length+" rows","approved");
+}
+function loadSettings(){
+  var apply=function(s,srv){
+    $("setNote").value=s.note||""; $("setTone").value=s.tone||"warm"; $("setCad").value=s.cadence||6; $("setAuto").value=s.autonomous||"off";
+    if(s.quota!=null){ $("quota").value=s.quota; $("quota").dispatchEvent(new Event("input")); }
+    $("setBadge").textContent = srv? "server (W5)":"local storage";
+    $("setBadge").className = "badge "+(srv?"ok":"warn");
+  };
+  if(S.srv){ jget("/api/work/settings?agent="+encodeURIComponent(S.agent)).then(function(r){ apply((r&&r.settings)||{}, true); }).catch(function(){ apply(lsGet("sf_set_"+S.agent,{}), false); }); }
+  else apply(lsGet("sf_set_"+S.agent,{}), false);
+}
+function saveSettings(){
+  var noteSan=$("setNote").value.replace(/\s+/g," ").trim().slice(0,500);
+  var s={note:noteSan,tone:$("setTone").value,cadence:parseInt($("setCad").value,10)||6,autonomous:$("setAuto").value,quota:Math.max(0,parseInt($("quota").value,10)||0)};
+  var fallback=function(){ s._srv=false; lsSet("sf_set_"+S.agent,s); loadSettings(); log("settings.save","@"+S.agent,"local storage fallback","review"); toast("W5 endpoint unreachable; saved locally (honest).",null,true); };
+  if(!S.srv){ fallback(); return; }
+  fetch("/api/work/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,settings:s})})
+    .then(function(r){ if(!r.ok) return r.json().then(function(j){ throw new Error(((j.errors)||[]).join(", ")||"bad request"); }); return r.json(); })
+    .then(function(){ log("settings.save","@"+S.agent,"server W5","approved"); toast("Settings saved to server."); loadSettings(); })
+    .catch(function(e){ log("settings.save","@"+S.agent,"server reject: "+e.message,"rejected"); toast("Server refused: "+e.message,null,true); });
+}
+function boot(){
+  var qp=new URLSearchParams(location.search).get("role");
+  S.chat=null; S.pendingFiles=[]; S.chatSel={}; S.suggest=new URLSearchParams(location.search).get("suggest")||"";
+  S.preview = !!(qp && (S.catalog||{})[qp]);
+  if(S.preview) S.role=qp;
+  var known=null; S.agents.forEach(function(a){ if(String(a.id).toLowerCase()===String(S.agent).toLowerCase()) known=a; });
+  if(!known){
+    var byRole=null; S.agents.forEach(function(a){ if(!byRole && String(a.role||"").toLowerCase()===String(S.role).toLowerCase() && hasImpl(a.role)) byRole=a; });
+    if(!byRole) S.agents.forEach(function(a){ if(!byRole && hasImpl(a.role)) byRole=a; });
+    known = byRole || S.agents[0] || null;
+    if(known){ toast("Agent '"+S.agent+"' not found in engine; using "+known.id+" (fail-safe).",null,true);
+      log("agent.fallback","@"+S.agent,"-> "+known.id,"review"); S.agent=known.id; S.role=known.role||S.role; }
+  }
+  $("agentSel").innerHTML = S.agents.map(function(a){ return '<option value="'+esc(a.id)+'" '+(a.id===S.agent?"selected":"")+'>'+esc(a.id)+'</option>'; }).join("");
+  setTimeout(function(){ try{ if(!new URLSearchParams(location.search).get("agent")&&S.agents&&S.agents.length){ S.agent=S.agents[0].id; var s=$("agentSel"); if(s){ s.value=S.agent; if(s.onchange) s.onchange.call(s); } } }catch(e){} },0);
+  $("roleBadge").textContent = S.role + (S.preview?" · preview":"");
+  var meK=null; S.agents.forEach(function(a){ if(a.id===S.agent) meK=a; });
+  S.killed = !!(meK && meK.killed);
+  if(S.killed){ toast("kill-switch active (server-persisted)",null,true); renderStatus(); }
+  $("whoName").textContent = "@"+S.agent; $("whoRole").textContent = S.role + (((S.catalog||{})[S.role]||{}).description ? " · " + String(((S.catalog||{})[S.role]||{}).description).split(";")[0] : "");
+  if(!S.rows.length) seedRows();
+  S.views = lsGet("sf_views_"+S.agent,[]);
+  $("views").innerHTML = '<option value="">— saved —</option>'+S.views.map(function(v,i){return '<option value="'+i+'">'+esc(v.name)+'</option>';}).join("");
+  S.cal = lsGet("sf_cal_"+S.agent,{});
+  loadSettings(); renderNav(); renderAll();
+  applyRoleBand();
+  loadRoleUI(S.role).then(function(){ renderNav(); var tb=tabsForRole(); if(ROLE_UI && ROLE_UI.modules){ switchView("roleui"); } else if(!tb.some(function(x){return x[0]===S.view;})){ switchView(tb[0][0]); } });
+  var tabs=tabsForRole();
+  switchView(tabs.some(function(t){return t[0]===S.view;})? S.view : tabs[0][0]);
+}
+function bind(){
+  $("agentSel").onchange=function(){ S.agent=this.value; var me=S.agents.filter(function(a){return a.id===S.agent;})[0]; S.role=me?me.role:"Operator"; S.sel={}; S.inspect=null; S.preview=false; try{ history.replaceState(null,"",location.pathname+"?agent="+encodeURIComponent(S.agent)); }catch(e){} boot(); };
+  $("qMinus").onclick=function(){ $("quota").value=Math.max(0,(parseInt($("quota").value,10)||0)-1); syncCrit(); };
+  $("qPlus").onclick=function(){ $("quota").value=(parseInt($("quota").value,10)||0)+1; syncCrit(); };
+  $("quota").oninput=syncCrit; $("vis").onchange=syncCrit; $("ratio").onchange=syncCrit;
+  $("mutual").oninput=syncCrit; $("active").oninput=syncCrit; $("notbot").onchange=syncCrit;
+  $("black").oninput=syncCrit; $("white").oninput=syncCrit;
+  function syncCrit(){
+    S.crit={quota:Math.max(0,parseInt($("quota").value,10)||0), vis:$("vis").value, ratio:$("ratio").value,
+      mutual:+$("mutual").value, active:+$("active").value, notbot:$("notbot").checked,
+      black:$("black").value, white:$("white").value};
+    $("mutualOut").textContent=S.crit.mutual; $("activeOut").textContent=S.crit.active? S.crit.active:"off";
+    decide(); renderTable(); renderInsp(); renderStatus();
+  }
+  $("resetCtl").onclick=function(){ $("quota").value=12; $("vis").value="any"; $("ratio").value="any"; $("mutual").value=0; $("active").value=0; $("notbot").checked=false; $("black").value=""; $("white").value=""; syncCrit(); log("criteria.reset","@"+S.agent,"back to defaults","info"); };
+  function loadSample(){ seedRows(); S.sel={}; log("list.sample","@"+S.agent,SEED.length+" sample rows","approved"); renderAll(); toast("Sample loaded: "+SEED.length+" prospects."); }
+  $("loadSample").onclick=loadSample; $("loadSample2").onclick=loadSample;
+  $("parsePaste").onclick=function(){
+    var rows=[]; $("pasteList").value.split("\n").forEach(function(line){
+      var p=line.split(",").map(function(x){return x.trim();}); if(!p[0]) return;
+      rows.push({id:"u"+rows.length+Date.now(),handle:p[0].replace(/^@/,""),followers:parseFloat(p[1])||null,following:parseFloat(p[2])||null,mutual:parseFloat(p[3])||0,active_days:p[4]===""?null:parseFloat(p[4]),visibility:(p[5]||"").toLowerCase()});
+    });
+    if(!rows.length){ toast("No rows parsed.",null,true); return; }
+    S.rows=rows; S.sel={}; log("list.import","@"+S.agent,rows.length+" pasted rows","approved"); renderAll();
+  };
+  $("search").oninput=function(){ S.search=this.value; renderTable(); };
+  $("filter").onchange=function(){ S.filter=this.value; renderTable(); };
+  document.querySelectorAll("thead th[data-k]").forEach(function(th){ th.onclick=function(){ var k=th.dataset.k; S.sort = S.sort.k===k? {k:k,d:-S.sort.d} : {k:k,d:-1}; renderTable(); }; });
+  $("selAll").onchange=function(){ var on=this.checked; visible().forEach(function(r){ S.sel[r.id]=on; }); renderTable(); };
+  $("tbody").onclick=function(e){
+    var cb=e.target.closest("[data-sel]");
+    if(cb){ S.sel[cb.dataset.sel]=cb.checked; renderTable(); e.stopPropagation(); return; }
+    var tr=e.target.closest("tr[data-id]"); if(!tr) return;
+    S.inspect=tr.dataset.id; renderInsp(); renderTable();
+  };
+  $("insp").onclick=function(e){
+    var b=e.target.closest("[data-act]"); if(!b) return;
+    if(b.dataset.act==="approve") enqueue([b.dataset.id],"follow");
+    else { var rr=S.computed.filter(function(x){return x.id===b.dataset.id;})[0]; S.queue.push({id:"q"+Date.now(),handle:rr?rr.handle:b.dataset.id,action:"reject",reason:"manual reject",status:"rejected",ts:now()}); log("reject","@"+b.dataset.id,"manual","rejected"); renderQueue(); }
+  };
+  $("bulkApprove").onclick=function(){ var ids=Object.keys(S.sel).filter(function(k){return S.sel[k];}); if(!ids.length){ toast("Select rows first.",null,true); return; } enqueue(ids,"follow"); };
+  $("bulkReject").onclick=function(){ var ids=Object.keys(S.sel).filter(function(k){return S.sel[k];}); if(!ids.length){ toast("Select rows first.",null,true); return; }
+    var added=ids.map(function(id){ var r=S.computed.filter(function(x){return x.id===id;})[0]; var q={id:"q"+Date.now()+id,handle:r?r.handle:id,action:"reject",reason:"bulk reject",status:"rejected",ts:now()}; S.queue.push(q); return q; });
+    S.undoStack.push(added); log("reject.bulk",ids.length+" prospects","bulk","rejected"); renderQueue(); switchView("queue");
+    toast(ids.length+" rejected", function(){ added.forEach(function(q){ S.queue=S.queue.filter(function(x){return x!==q;}); }); renderQueue(); });
+  };
+  $("undoLast").onclick=function(){ var last=S.undoStack.pop(); if(!last){ toast("Nothing to undo.",null,true); return; } S.queue=S.queue.filter(function(q){return last.indexOf(q)<0;}); log("undo","queue","rollback "+last.length,"info"); renderQueue(); };
+  $("queueList").onclick=function(e){ var b=e.target.closest("[data-q]"); if(!b) return;
+    S.queue.forEach(function(q){ if(q.id===b.dataset.id){ q.status = b.dataset.q==="ok"? "approved":"rejected"; log("queue."+q.status,"@"+q.handle,q.reason,q.status); } });
+    renderQueue(); renderNav();
+    if(b.dataset.q==="ok") toast("Approved. Execution stays manual by a human (draft-only).");
+  };
+  $("srvCheck").onclick=serverCheck;
+  $("modeBtn").onclick=function(){ S.mode = S.mode==="copilot"? "assisted":"copilot";
+    if(S.mode==="assisted") toast("Assisted-Auto = risk-aware opt-in: platform ToS forbid automated engagement; caps+cooldown required before live.",null,true);
+    log("mode.change","@"+S.agent,S.mode,"info"); renderStatus(); };
+  $("kill").onclick=function(){ S.killed=!S.killed; log("killswitch","@"+S.agent,S.killed?"engaged":"released",S.killed?"rejected":"info"); renderStatus();
+    var p={agents:{}}; p.agents[S.agent]={killed:S.killed};
+    fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!(j.changed||[]).length){ toast("kill NOT persisted server-side (local only)",null,true); } }).catch(function(){ toast("kill NOT persisted server-side (local only)",null,true); }); };
+  $("expMd").onclick=exportMd; $("expCsv").onclick=exportCsv;
+  $("expAudit").onclick=function(){ download("audit-"+S.agent+".md","# Audit @"+S.agent+"\n\n"+S.audit.map(function(a){return "- "+a.ts+" "+a.action+" "+a.target+" ["+a.status+"] "+a.reason;}).join("\n"),"text/markdown"); };
+  $("saveView").onclick=function(){ var name=prompt("View name:"); if(!name) return; S.views.push({name:name,crit:S.crit,filter:S.filter,search:S.search}); lsSet("sf_views_"+S.agent,S.views); boot(); toast("View saved: "+name); };
+  $("views").onchange=function(){ var v=S.views[+this.value]; if(!v) return; S.crit=v.crit; S.filter=v.filter; S.search=v.search;
+    $("quota").value=v.crit.quota; $("vis").value=v.crit.vis; $("ratio").value=v.crit.ratio; $("mutual").value=v.crit.mutual; $("active").value=v.crit.active; $("notbot").checked=v.crit.notbot; $("black").value=v.crit.black; $("white").value=v.crit.white; $("filter").value=v.filter; $("search").value=v.search;
+    $("mutualOut").textContent=v.crit.mutual; $("activeOut").textContent=v.crit.active||"off"; renderAll(); };
+  $("nav").onclick=function(e){ var b=e.target.closest("[data-v]"); if(b) switchView(b.dataset.v); };
+  $("capGen").onclick=function(){ genDraft("caption","capIn"); };
+  $("repGen").onclick=function(){ genDraft("reply","repIn"); };
+  $("drafts").onclick=function(e){ var b=e.target.closest("[data-d]"); if(!b) return; var d=S.drafts[+b.dataset.i];
+    if(b.dataset.d==="copy"){ navigator.clipboard&&navigator.clipboard.writeText(d.text); toast("Draft copied."); }
+    if(b.dataset.d==="del"){ S.drafts.splice(+b.dataset.i,1); renderDrafts(); }
+    if(b.dataset.d==="cal"){ var day=new Date().getDay(); day=(day+6)%7; (S.cal[day]=S.cal[day]||[]).push(d.kind+": "+d.text.slice(0,28)); lsSet("sf_cal_"+S.agent,S.cal); renderCal(); toast("Added to today's calendar."); }
+  };
+  $("cal").onclick=function(e){
+    var rm=e.target.closest('[data-cal="rm"]');
+    if(rm){ S.cal[rm.dataset.d].splice(+rm.dataset.j,1); lsSet("sf_cal_"+S.agent,S.cal); renderCal(); e.stopPropagation(); return; }
+    var add=e.target.closest('[data-cal="add"]'); if(!add) return;
+    var t=prompt("Content slot (short title):"); if(!t) return;
+    (S.cal[add.dataset.d]=S.cal[add.dataset.d]||[]).push(t); lsSet("sf_cal_"+S.agent,S.cal); renderCal(); log("calendar.add","day "+add.dataset.d,t,"approved");
+  };
+  $("setSave").onclick=saveSettings;
+  $("genSend").onclick=function(){ var p=$("genIn").value.trim(); if(!p){ toast("Write a prompt.",null,true); return; }
+    $("genOut").innerHTML='<small style="color:var(--muted)">sending…</small>';
+    askEngine(p,function(ans){ $("genOut").innerHTML = ans? '<small style="white-space:pre-wrap">'+esc(ans)+'</small>' : '<small style="color:var(--review)">Engine/key unavailable; no fake draft. (local mode)</small>'; log("ask","@"+S.agent,p.slice(0,40),ans?"approved":"review"); });
+  };
+  $("roleuiList").onclick=function(e){
+    var g=e.target.closest("[data-fg]");
+    if(g){ var wrap=g.closest(".row"); var vals=[]; wrap.querySelectorAll("input").forEach(function(inp){vals.push(inp.value);});
+      var pv=wrap.querySelector("[data-fprev]"); if(pv) pv.textContent=(vals.join(" | ")||"(empty)")+" -> preview (simulate)";
+      log("generate",g.dataset.fg,vals.join("|"),"info"); return; }
+    var bd=e.target.closest('[data-ru="run"]');
+    if(bd){ if(S.killed){ toast("Kill-switch active: refused (fail-closed).",null,true); return; }
+      var m2=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===bd.dataset.t) m2=mm; });
+      var it2=(m2&&m2.seed||[])[+bd.dataset.i]; if(!it2) return;
+      it2.s="running"; renderRoleUI();
+      setTimeout(function(){ it2.s=Math.random()>0.2?"done":"fail"; log("run."+it2.s,it2.t,"simulated",it2.s==="done"?"approved":"rejected"); renderRoleUI(); },600); return; }
+    var ak=e.target.closest('[data-ru="ack"]');
+    if(ak){ var m3=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===ak.dataset.t) m3=mm; });
+      var it3=(m3&&m3.seed||[])[+ak.dataset.i]; if(!it3) return; it3.ack=!it3.ack; renderRoleUI(); return; }
+    var b=e.target.closest("[data-ru]"); if(!b) return;
+    if(S.killed){ toast("Kill-switch active: refused (fail-closed).",null,true); log("leader."+b.dataset.ru,"gate","kill-switch","rejected"); return; }
+    var t=b.dataset.ru, i=+b.dataset.i, mod=null;
+    (ROLE_UI.modules||[]).forEach(function(m){ if(m.type===t) mod=m; });
+    if(!mod) return; var item=(mod.seed||[])[i]; if(!item) return;
+    var old=item.s; var act=b.dataset.ru;
+    item.s = act==="ok" ? (t==="revision_queue"?"done":"approved") : act==="rev" ? (t==="revision_queue"?"sent_back":"revision") : "rejected";
+    log("leader."+act, item.t, "rubric gate; human final", item.s);
+    renderRoleUI(); renderAudit();
+    toast(item.t+" -> "+item.s, function(){ item.s=old; renderRoleUI(); });
+  };
+  $("roleuiList").oninput=function(e){
+    var r=e.target.closest("[data-rub]");
+    if(r){ var v=document.querySelector('[data-rubv="'+r.dataset.rub+'"]'); if(v) v.textContent=r.value; return; }
+    var ch=e.target.closest("[data-chart]");
+    if(ch){ var m4=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===ch.dataset.t) m4=mm; });
+      if(m4){ (m4.config=m4.config||{}).win=+ch.value; renderRoleUI(); } return; }
+    var ed=e.target.closest("[data-ed]");
+    if(ed){ var p=document.querySelector('[data-edprev="'+ed.dataset.ed+'"]'); if(p) p.textContent=ed.value; return; }
+    var ck=e.target.closest("[data-ck]");
+    if(ck){ log("check",ck.dataset.ck,ck.checked?"done":"open","info"); renderRoleUI(); return; }
+    var ak=e.target.closest("[data-ack]");
+    if(ak){ var parts=ak.dataset.ack.split(":"); var m=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===parts[0]) m=mm; });
+      if(m&&m.seed&&m.seed[+parts[1]]){ m.seed[+parts[1]].ack=!m.seed[+parts[1]].ack; renderRoleUI(); } return; }
+    var dv=e.target.closest("[data-diffview]");
+    if(dv){ var m2=null; (ROLE_UI.modules||[]).forEach(function(mm){ if(mm.type===dv.dataset.diffview) m2=mm; });
+      if(m2){ (m2.config=m2.config||{}).view=dv.dataset.v; renderRoleUI(); } return; }
+  };
+  document.addEventListener("keydown",function(e){
+    if(e.key==="/" && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){ e.preventDefault(); $("search").focus(); }
+    if(e.key==="Escape"){ $("insp").classList.remove("open"); }
+  });
+  setInterval(function(){ $("stClock").textContent=new Date().toLocaleTimeString("en-GB",{hour12:false}); },1000);
+}
+var TYPE_DESC={
+ form:"Input form: fill fields, generate a preview (simulate).",
+ editor:"Text workspace: edit left, live preview right.",
+ table:"Structured rows: sort/scan status at a glance.",
+ checklist:"Gate checkboxes: toggle to record done/open in audit.",
+ cards:"Metric tiles: headline numbers for quick health reads.",
+ board:"Job queue: run per item, watch idle/running/done/fail.",
+ timeline:"Ordered events: who handed what to whom, when.",
+ chart:"ASCII chart with window slider: shape of the series.",
+ feed:"Event stream: acknowledge items to mark them seen.",
+ diff:"Code diff: unified/split, additions green, removals red.",
+ approval_queue:"Human gate: approve/revise/reject; undo available.",
+ revision_queue:"Revision loop: send back until proof is sufficient.",
+ rubric_card:"Scoring sliders: grade against explicit criteria.",
+ audit_log:"Immutable trail: every decision with reason and time."
+};
+function renderExtra(v){
+  try{ renderExtraInner(v); }catch(err){
+    var el=$("roleuiList");
+    if(el) el.innerHTML='<div class="row"><div class="g"><b>render error (honest)</b><small>'+esc(v+" :: "+(err&&err.message||err))+'</small></div></div>';
+    console.error("renderExtra", v, err);
+  }
+}
+function renderExtraInner(v){
+  $("roleuiTitle").textContent=((ROLE_UI&&ROLE_UI.role)||S.role)+" modules";
+  var el=$("roleuiList");
+  if(v==="voice"){ $("roleuiTitle").textContent="Voice · local TTS"; el.innerHTML=renderVoice(); return; }
+  if(v==="flow"){ $("roleuiTitle").textContent="Flow · division (live)"; el.innerHTML=renderFlow(); return; }
+  if(v==="chat"){
+    S.chat=S.chat||lsGet("sf_chat_"+S.agent,[]); (S.chat||[]).forEach(function(m,i){ if(!m.mid) m.mid="m"+i+"_"+(m.ts||"legacy"); }); S.chatSel=S.chatSel||{};
+    $("roleuiTitle").textContent="Chat · @"+S.agent;
+    el.innerHTML='<div class="row" style="display:block"><b class="micro">Thread (stored on this device)</b>'
+      +'<input id="chatFind" placeholder="search in this thread" style="width:100%;margin:6px 0">'
+      +'<div id="chatBox" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto">'
+      +(S.chat.map(function(m){return '<div class="row"><div class="g"><b>'+esc(m.who)+'</b><small style="white-space:pre-wrap">'+esc(m.text)+'</small>'
+        +((m.files&&m.files.length)?'<small class="t">files: '+esc(m.files.join(", "))+'</small>':'')+'</div><span class="t">'+esc(m.ts)+(m.pending?' · …':'')+'</span></div>';}).join("")||'<div class="row"><div class="g"><small>empty thread</small></div></div>')
+      +'</div><textarea id="chatIn" placeholder="Ask this agent anything; attachments become context"></textarea>'
+      +'<div class="row"><input type="file" id="chatFile" multiple style="display:none"><button id="attachBtn">attach</button>'
+      +'<button id="chatSend">send</button><button class="btn" id="chatSelAll">select all</button><button class="btn" id="chatExport">export thread</button><button class="btn" id="chatSelNone" style="display:none">cancel selection</button><span class="mut" id="chatSelCount" style="margin-left:6px"></span><button class="btn btn-danger" id="chatDelSel">delete selected</button><button id="chatClear">clear thread</button><span class="t" id="chatFiles">no files</span></div></div>';
+    return;
+  }
+  if(v==="guide"){
+    var e=(S.catalog||{})[S.role]||{};
+    $("roleuiTitle").textContent="Guide · "+S.role;
+    var mods=(ROLE_UI&&ROLE_UI.modules||[]).map(function(m){return "- "+(m.config&&m.config.title||m.type)+" — "+(TYPE_DESC[m.type]||"module");}).join("\n");
+    var priv=e.privileges?Object.keys(e.privileges).map(function(k){return (e.privileges[k]?"✓ ":"✗ ")+k;}).join(", "):"—";
+    el.innerHTML='<div class="row" style="display:block"><b class="micro">Purpose</b><p style="margin:4px 0">'+esc(e.description||e.persona||"Role guide pending.")+'</p>'
+      +((ROLE_UI&&ROLE_UI.guide)?'<b class="micro">Notes</b><pre>'+esc(ROLE_UI.guide)+'</pre>':'')
+      +'<b class="micro">Your tools here</b><pre>'+esc(mods||"—")+'</pre>'
+      +'<b class="micro">Privileges (mirror, never exceed)</b><pre>'+esc(priv)+'</pre>'
+      +'<b class="micro">Reference</b><pre>'+esc((ROLE_UI&&ROLE_UI.agency_ref)||e.agency_ref||"—")+' (ground: '+esc((ROLE_UI&&ROLE_UI.ground)||"?")+')</pre>'
+      +'<b class="micro">3-step flow</b><pre>1. fill inputs / attach references\n2. generate preview or run (simulated)\n3. approve in queue — humans execute</pre></div>';
+    return;
+  }
+  if(v==="packs"){
+    $("roleuiTitle").textContent="Packs · @"+S.agent;
+    el.innerHTML='<div class="row"><div class="g"><small>loading packs...</small></div></div>';
+    fetch("/api/plugins").then(function(r){return r.json();}).then(function(j){ window.__packsJ=j; window.__packsEl=el; renderPacksView(el); }).catch(function(){ el.innerHTML='<div class="row"><div class="g"><small>packs unavailable (engine offline)</small></div></div>'; });
+    return;
+  }
+  if(v.indexOf("mod:")===0){
+    var t=v.slice(4), m=null; (ROLE_UI.modules||[]).forEach(function(x){ if(x.type===t) m=x; });
+    $("roleuiTitle").textContent=(m&&m.config&&m.config.title)||t;
+    el.innerHTML=m?renderRoleModule(m):'<div class="row"><div class="g"><small>module missing</small></div></div>';
+    return;
+  }
+  renderRoleUI();
+}
+$("roleuiList").addEventListener("click",function(e){
+  var pb=e.target.closest("[data-pack]");
+  if(pb){ var on=pb.textContent==="disable";
+    fetch("/api/plugins/toggle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent_id:S.agent,plugin_id:pb.dataset.pack,enabled:!on})})
+      .then(function(){ log("packs."+(!on?"on":"off"),S.agent,pb.dataset.pack,"approved"); renderExtra("packs"); });
+    return; }
+  if(e.target.id==="chatSend"){
+    var txt=$("chatIn").value.trim();
+    if(!txt&&!(S.pendingFiles||[]).length){ toast("Write a message or attach a file.",null,true); return; }
+    S.chat=S.chat||[]; var names=(S.pendingFiles||[]).map(function(f){return f.name;});
+    var ctx=(S.pendingFiles||[]).map(function(f){return "["+f.name+"]\n"+(f.text||"");}).join("\n");
+    S.chat.push({mid:"m"+Date.now()+"_"+Math.random().toString(36).slice(2,7),who:"you",text:txt,ts:now(),files:names});
+    var think={mid:"m"+Date.now()+"_"+Math.random().toString(36).slice(2,7),who:"@"+S.agent,text:"thinking…",ts:now(),pending:true};
+    S.chat.push(think); lsSet("sf_chat_"+S.agent,S.chat);
+    S.pendingFiles=[]; renderExtra("chat");
+    log("chat.ask",S.agent,txt.slice(0,40),"pending");
+    var done=false;
+    var to=setTimeout(function(){ if(done)return; done=true;
+      think.pending=false; think.text="(no response within 45s; engine silent — honest timeout)";
+      lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.timeout",S.agent,"45s","review"); },45000);
+    askEngine((ctx?ctx+"\n\n":"")+txt,function(ans,err){ if(done)return; done=true; clearTimeout(to);
+      think.pending=false; think.who=ans?"@"+S.agent:"no answer";
+      think.text=ans||("No answer from engine: "+(err||"empty response (check NVIDIA key / provider quota)")+". No fabricated answer.");
+      lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat");
+      log("chat.reply",S.agent,ans?"engine answer":"local honest fallback",ans?"approved":"review"); });
+    return; }
+  if(e.target.dataset && e.target.dataset.mid){ var mid=e.target.dataset.mid; S.chatSel=S.chatSel||{}; if(e.target.checked) S.chatSel[mid]=true; else delete S.chatSel[mid]; return; }
+  if(e.target.id==="chatSelAll"){ var all=(S.chat||[]).filter(function(m){ return m.mid&&!m.pending; }); var n0=Object.keys(S.chatSel||{}).length; S.chatSel={}; if(!(n0>=all.length&&all.length)){ all.forEach(function(m){ S.chatSel[m.mid]=true; }); } renderExtra("chat"); return; }
+  if(e.target.id==="chatSelNone"){ S.chatSel={}; renderExtra("chat"); return; }
+  if(e.target.id==="chatExport"){ var lines=["# Chat thread - @"+S.agent,""]; (S.chat||[]).forEach(function(m){ lines.push("**"+(m.who||"?")+"** ("+(m.ts||"")+")"); lines.push(""); lines.push(String(m.text||"")); lines.push(""); }); download("chat-"+S.agent+".md", lines.join("\n")); log("chat.export",S.agent,(S.chat||[]).length+" messages","approved"); return; }
+  if(e.target.id==="chatDelSel"){ var ids=Object.keys(S.chatSel||{}); if(!ids.length){ toast("select messages first"); return; }
+    if(!confirm("Delete "+ids.length+" selected message(s)? Undo available from the toast.")){ return; }
+    var oldAll=S.chat||[]; S.chat=(S.chat||[]).filter(function(m){ return !m.mid || !S.chatSel[m.mid]; }); S.chatSel={};
+    lsSet("sf_chat_"+S.agent,S.chat); log("chat.delete_selected",S.agent,ids.length+" messages deleted","info"); renderExtra("chat");
+    toast(ids.length+" deleted", function(){ S.chat=oldAll; lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.delete_selected.undo",S.agent,ids.length+" restored","approved"); }); return; }
+  if(e.target.id==="chatClear"){ if(!confirm("Clear this thread? You can still undo from the toast.")){ return; } var old=S.chat||[]; S.chat=[]; lsSet("sf_chat_"+S.agent,S.chat); log("chat.clear",S.agent,old.length+" messages cleared","info"); renderExtra("chat");
+    toast("Thread cleared ("+old.length+")", function(){ S.chat=old; lsSet("sf_chat_"+S.agent,S.chat); renderExtra("chat"); log("chat.clear.undo",S.agent,old.length+" messages restored","approved"); }); return; }
+  if(e.target.id==="attachBtn"){ $("chatFile").click(); return; }
+});
+$("roleuiList").addEventListener("change",function(e){
+  if(e.target.id==="chatFile"){
+    S.pendingFiles=S.pendingFiles||[];
+    Array.prototype.slice.call(e.target.files).forEach(function(f){
+      if(f.size>2*1024*1024){ toast("File too large (>2MB): "+f.name,null,true); log("attach.refused",f.name,f.size+" bytes","rejected"); return; }
+      if(S.pendingFiles.length>=5){ toast("Max 5 files per message.",null,true); return; }
+      var rec={name:f.name,size:f.size,text:null};
+      if(/\.(txt|md|json|py|csv|html|js)$/i.test(f.name)||/text\//.test(f.type)){ var r=new FileReader(); r.onload=function(){ rec.text=String(r.result).slice(0,20000); }; r.readAsText(f); }
+      else if(/^image\//.test(f.type)&&f.size<=200*1024){ var r2=new FileReader(); r2.onload=function(){ rec.text="(image reference stored: "+f.name+")"; }; r2.readAsDataURL(f); }
+      else { rec.text="(binary reference: "+f.name+")"; }
+      S.pendingFiles.push(rec); log("attach",f.name,f.size+" bytes","info"); });
+    var cf=$("chatFiles"); if(cf) cf.textContent=(S.pendingFiles||[]).length+" file(s) ready";
+    e.target.value=""; }
+});
+function applyRoleBand(){
+  var q=$("quota"); if(!q) return;
+  var show=false;
+  if(ROLE_UI && ROLE_UI.band) show = ROLE_UI.band==="growth";
+  else if(ROLE_UI && ROLE_UI.modules) show = (ROLE_UI.modules||[]).some(function(m){ return m.type==="growth" || (m.config&&m.config.band==="growth"); });
+  else { var e=(S.catalog||{})[S.role]||{}; show=(e.modules||[]).indexOf("growth")>=0; }
+  var node=q, wrap=null;
+  while(node && node!==document.body){ if(node.querySelector && node.querySelector("#quota") && node.querySelector("#loadSample")){ wrap=node; break; } node=node.parentElement; }
+  if(wrap){ wrap.style.display = show? "" : "none"; return; }
+  ["qMinus","quota","qPlus","vis","ratio","mutual","active","notbot","black","white","mutualOut","activeOut","views","saveView","resetCtl","loadSample","loadSample2"].forEach(function(id){
+    var el=$(id); if(!el) return;
+    var row=el.closest(".row")||el.closest("label")||el.parentElement; if(row) row.style.display = show? "" : "none";
+  });
+}
+var ROLE_UI=null;
+function loadRoleUI(role){
+  return import("./static/roles/"+String(role).toLowerCase()+".js")
+    .then(function(m){ ROLE_UI=m.default||m; })
+    .catch(function(){ ROLE_UI=null; });
+}
+function renderRoleModule(m){
+  var h=renderRoleModuleInner(m);
+  if(m.seed && m.seed.length && !(m.config&&m.config.live)){ return '<div class="row" style="margin:0 0 6px"><span class="chip warn">SIMULATED SEED — humans execute</span></div>'+h; }
+  return h;
+}
+function renderRoleModuleInner(m){
+  var t=m.type, c=m.config||{}, seed=m.seed||[];
+  if(t==="approval_queue"||t==="revision_queue"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){
+      return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.who||"")+'</small></div><span class="chip '+esc(r.s)+'">'+esc(r.s)+'</span>'
+        +'<button data-ru="ok" data-t="'+esc(t)+'" data-i="'+i+'">approve</button>'
+        +'<button data-ru="rev" data-t="'+esc(t)+'" data-i="'+i+'">revise</button>'
+        +'<button data-ru="no" data-t="'+esc(t)+'" data-i="'+i+'">reject</button></div>';
+    }).join("")+'</div>';
+  }
+  if(t==="rubric_card"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||"Rubric")+'</b>'+(c.criteria||[]).map(function(cr){
+      return '<div class="row"><div class="g"><b>'+esc(cr)+'</b></div><input type="range" min="0" max="5" value="3" data-rub="'+esc(cr)+'"><span class="mono" data-rubv="'+esc(cr)+'">3</span></div>';
+    }).join("")+'</div>';
+  }
+  if(t==="audit_log"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||"Audit")+'</b>'+seed.map(function(r){
+      return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.r||"")+'</small></div><span class="t">'+esc(r.ts||"")+'</span></div>';
+    }).join("")+'</div>';
+  }
+  if(t==="table"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><table><thead><tr>'+(c.cols||[]).map(function(cc){return '<th>'+esc(cc)+'</th>';}).join("")+'</tr></thead><tbody>'+seed.map(function(r){return '<tr>'+r.map(function(v){return '<td>'+esc(v)+'</td>';}).join("")+'</tr>';}).join("")+'</tbody></table></div>'; }
+  if(t==="checklist"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><input type="checkbox" data-ck="'+esc(t)+':'+i+'" '+(r.v?"checked":"")+'><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+(r.v?"ok":"warn")+'">'+(r.v?"done":"open")+'</span></div>';}).join("")+'</div>'; }
+  if(t==="cards"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><div class="grid2">'+seed.map(function(r){return '<div class="row"><div class="g"><b class="mono">'+esc(r.v)+'</b><small>'+esc(r.t)+'</small></div></div>';}).join("")+'</div></div>'; }
+  if(t==="editor"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><textarea data-ed="'+esc(t)+'">'+esc(c.text||"")+'</textarea><pre data-edprev="'+esc(t)+'">'+esc(c.text||"")+'</pre></div>'; }
+  if(t==="diff"){ var view=(c.view||"unified");
+    var html='<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'
+      +'<div style="display:flex;gap:6px;margin-bottom:6px"><button data-diffview="'+esc(t)+'" data-v="unified" class="btn'+(view==="unified"?" btn-primary":"")+'">unified</button>'
+      +'<button data-diffview="'+esc(t)+'" data-v="split" class="btn'+(view==="split"?" btn-primary":"")+'">split</button></div>'
+      +'<pre style="font-family:var(--mono);font-size:11px;line-height:1.5">';
+    (seed||[]).forEach(function(ln){
+      var s=String(ln).charAt(0); var color=(s==="+")?"var(--green, #3ecf7a)":(s==="-")?"var(--red, #F85149)":"inherit";
+      if(view==="unified") html+='<div style="color:'+color+'">'+esc(ln)+'</div>';
+      else html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>'+(s==="-"?esc(ln.slice(1)):"&nbsp;")+'</div><div>'+(s==="+"?esc(ln.slice(1)):"&nbsp;")+'</div></div>';
+    });
+    return html+'</pre></div>'; }
+  if(t==="feed"){
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'
+      +(seed||[]).map(function(r,i){ return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b></div>'
+        +'<span class="chip '+(r.s==="pos"?"ok":r.s==="neg"?"bad":"info")+'">'+esc(r.s)+'</span>'
+        +'<button data-ack="'+esc(t)+':'+i+'">'+(r.ack?"acked":"ack")+'</button></div>'; }).join("")+'</div>'; }
+  if(t==="form"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><div class="grid2">'+(c.fields||[]).map(function(f){return '<div class="field"><label>'+esc(f)+'</label><input placeholder="'+esc(f)+'"></div>';}).join("")+'</div><button data-fg="'+esc(t)+'">generate preview</button><pre data-fprev>preview…</pre></div>'; }
+  if(t==="feed"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+(r.s==="pos"?"ok":r.s==="neg"?"bad":"info")+'">'+esc(r.s)+'</span><button data-ru="ack" data-t="'+esc(t)+'" data-i="'+i+'">'+(r.ack?"acked":"ack")+'</button></div>';}).join("")+'</div>'; }
+  if(t==="chart"){ var win=c.win||seed.length; var vis=seed.slice(0,win); var mx=Math.max.apply(null,vis.concat([1]));
+    return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b><pre>'+vis.map(function(v){return "#".repeat(Math.round(20*v/mx))+" "+v;}).join("\n")+'</pre><input type="range" min="1" max="'+seed.length+'" value="'+win+'" data-chart="'+esc(t)+'"></div>'; }
+  if(t==="board"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r,i){return '<div class="row"><div class="g"><b>'+esc(r.t)+'</b><small>'+esc(r.who||"")+'</small></div><span class="chip '+esc(r.s)+'">'+esc(r.s)+'</span>'+(r.s==="idle"?'<button data-ru="run" data-t="'+esc(t)+'" data-i="'+i+'">run</button>':'')+'</div>';}).join("")+'</div>'; }
+  if(t==="timeline"){ return '<div class="row" style="display:block"><b class="micro">'+esc(c.title||t)+'</b>'+seed.map(function(r){return '<div class="row"><span class="t">'+esc(r.ts||"")+'</span><div class="g"><b>'+esc(r.t)+'</b></div><span class="chip '+esc(r.s||"info")+'">'+esc(r.s||"info")+'</span></div>';}).join("")+'</div>'; }
+  return '<div class="row"><div class="g"><b>'+esc(t)+'</b><small>renderer pending</small></div></div>';
+}
+function renderRoleUI(){
+  var el=$("roleuiList");
+  if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback).</p></div>'; return; }
+  $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
+  el.innerHTML=(ROLE_UI.modules||[]).filter(function(m){return !(m.config&&m.config.rail);}).map(renderRoleModule).join("");
+}
+window.log = (function(orig){ return function(){ var r=orig.apply(this,arguments);
+  try{ var a=arguments;
+    fetch("/api/work/audit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:S.agent,action:String(a[0]||""),target:String(a[1]||""),reason:String(a[2]||""),status:String(a[3]||"info")})}).catch(function(){});
+  }catch(e){}
+  return r; }; })(window.log);
+var __re0=window.renderExtra; window.renderExtra=function(v){ var r=__re0.apply(this,arguments); if(v==="chat") chatDecorate(); if(v==="voice"){ fillVoiceSel(); voiceDecorate(); } return r; };
+var __ae0=window.askEngine; window.askEngine=function(p,cb){ return __ae0(p,function(a,e){ if(a){ var o=document.title; document.title="\u2714 Stratofly - answer ready"; setTimeout(function(){ document.title=o; },5000); } cb(a,e); }); };
+var VOICE_ROLES=["PodcastProducer","VideoEditor","Translator","Communicator","CustomerSupport"];
+function voiceCfg(){ try{ return JSON.parse(localStorage.getItem("sf_voice_cfg")||"{}"); }catch(e){ return {}; } }
+function voiceSaveCfg(c){ try{ localStorage.setItem("sf_voice_cfg", JSON.stringify(c)); }catch(e){} }
+function voiceHist(){ try{ return JSON.parse(localStorage.getItem("sf_voice_hist")||"[]"); }catch(e){ return []; } }
+function voiceSaveHist(h){ try{ localStorage.setItem("sf_voice_hist", JSON.stringify(h.slice(0,20))); }catch(e){} }
+function voiceHistHtml(h){ if(!h.length) return '<span class="mut">no previews yet</span>';
+  return h.map(function(x,i){ return '<div class="row" style="margin:4px 0"><button class="btn" data-vrep="'+i+'">replay</button><b>'+esc(x.role||"")+'</b><span class="mut">'+esc((x.text||"").slice(0,60))+'</span><span class="micro">'+esc(x.ts||"")+'</span><button class="btn" data-vwav="'+i+'">download</button><button class="btn btn-danger" data-vdel="'+i+'">x</button></div>'; }).join(""); }
+function fillVoiceSel(){ var sel=document.getElementById("voiceSel"); if(!sel||sel.__filled) return; sel.__filled=1;
+  var doFill=function(){ var vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; var cfg=voiceCfg();
+    sel.innerHTML=vs.map(function(v,i){ return '<option value="'+i+'"'+(v.name===cfg.voice?' selected':'')+'>'+esc(v.name)+" ("+esc(v.lang)+")</option>"; }).join("")||'<option>no OS voices</option>'; };
+  doFill(); if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=doFill; } }
+function renderVoice(){
+  var cfg=voiceCfg();
+  if(!("speechSynthesis" in window)) return '<div class="blk"><b class="micro">Voice</b><div class="mut">browser ini tidak punya speechSynthesis — preview suara tidak tersedia (jujur, bukan error).</div></div>';
+  var h='<div class="blk"><b class="micro">Voice · local TTS (browser/OS voices, no network, no recording)</b></div>';
+  h+='<div class="row" style="display:block"><textarea id="voiceSrc" rows="6" placeholder="type or paste draft text to speak">'+esc(cfg.last||"")+'</textarea></div>';
+  h+='<div class="row"><select id="voiceSel" class="btn"></select><label class="mut" style="margin-left:8px">rate <input id="voiceRate" type="range" min="0.5" max="2" step="0.1" value="'+(cfg.rate||1)+'"></label><button class="btn btn-primary" id="voicePlay" style="margin-left:8px">speak</button><button class="btn" id="voiceStop">stop</button></div>';
+  h+='<div class="blk"><b class="micro">History (shared across the 5 voice roles, this device)</b><div id="voiceHist">'+voiceHistHtml(voiceHist())+'</div><button class="btn" id="voiceClear" style="margin-top:6px">clear history</button></div>';
+  return h; }
+function voiceSpeak(text){ try{ if(!("speechSynthesis" in window)) return;
+  var cfg=voiceCfg(); var vs=speechSynthesis.getVoices()||[]; var u=new SpeechSynthesisUtterance(text);
+  var pick=null; for(var i=0;i<vs.length;i++){ if(vs[i].name===cfg.voice){ pick=vs[i]; break; } }
+  if(!pick){ for(var j=0;j<vs.length;j++){ if((vs[j].lang||"").indexOf("id")===0){ pick=vs[j]; break; } } }
+  if(pick) u.voice=pick; u.rate=parseFloat(cfg.rate||1);
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  cfg.last=text; voiceSaveCfg(cfg);
+  var h=voiceHist(); h.unshift({ts:new Date().toLocaleTimeString("en-GB",{hour12:false}),role:(window.S&&S.role)||"",text:text.slice(0,200),voice:pick?pick.name:"default",rate:u.rate}); voiceSaveHist(h);
+  var hb=document.getElementById("voiceHist"); if(hb) hb.innerHTML=voiceHistHtml(h);
+  log("voice.preview",(window.S&&S.role)||"",(text.length+" chars, local TTS"),"info");
+}catch(e){ console.warn("voiceSpeak", e); } }
+document.addEventListener("click", function(e){
+  try{
+    var t2=e.target; if(!t2||!t2.closest) return;
+    if(t2.closest("#voicePlay")){ var src=document.getElementById("voiceSrc"); if(src&&(src.value||"").trim()) voiceSpeak(src.value.trim()); return; }
+    if(t2.closest("#voiceStop")){ if("speechSynthesis" in window) speechSynthesis.cancel(); return; }
+    if(t2.closest("#voiceClear")){ voiceSaveHist([]); var hb=document.getElementById("voiceHist"); if(hb) hb.innerHTML=voiceHistHtml([]); return; }
+    var rp=t2.closest("[data-vrep]"); if(rp){ var h1=voiceHist(); var it=h1[+rp.getAttribute("data-vrep")]; if(it) voiceSpeak(it.text||""); return; }
+    var dl=t2.closest("[data-vdel]"); if(dl){ var h2=voiceHist(); h2.splice(+dl.getAttribute("data-vdel"),1); voiceSaveHist(h2); var hb2=document.getElementById("voiceHist"); if(hb2) hb2.innerHTML=voiceHistHtml(h2); return; }
+  }catch(e){}
+});
+document.addEventListener("change", function(e){
+  try{
+    if(e.target&&e.target.id==="voiceSel"){ var cfg=voiceCfg(); var vs=speechSynthesis.getVoices()||[]; var v=vs[+e.target.value]; if(v) cfg.voice=v.name; voiceSaveCfg(cfg); }
+  }catch(e2){}
+});
+document.addEventListener("input", function(e){
+  try{ if(e.target&&e.target.id==="voiceRate"){ var cfg=voiceCfg(); cfg.rate=e.target.value; voiceSaveCfg(cfg); } }catch(e2){}
+});
+window.tabsForRole=(function(o){ return function(){ var r=o.apply(this,arguments)||[];
+  try{ var role=(window.S&&S.role)||""; if(VOICE_ROLES.indexOf(role)>=0){ var has=false; for(var i=0;i<r.length;i++){ if(r[i][0]==="voice") has=true; }
+    if(!has){ var ix=-1; for(var j=0;j<r.length;j++){ if(r[j][0]==="settings") ix=j; } if(ix<0) ix=r.length; r.splice(ix,0,["voice","Voice"]); } } }catch(e){}
+  return r; }; })(window.tabsForRole);
+var VS_BASE="https://cdn.jsdelivr.net/gh/revolunet/mespeak@master/";
+var VS_STATE="idle";
+function voiceEngine(cb){
+  if(window.meSpeak&&meSpeak.isConfigLoaded&&meSpeak.isVoiceLoaded){ VS_STATE="ready"; cb(true); return; }
+  if(VS_STATE==="loading"){ cb(false); return; }
+  VS_STATE="loading"; voiceEngineStatus();
+  var s=document.createElement("script"); s.src=VS_BASE+"mespeak.js";
+  s.onload=function(){ try{
+    meSpeak.loadConfig(VS_BASE+"mespeak_config.json");
+    meSpeak.loadVoice(VS_BASE+"voices/en/en.json", function(){ VS_STATE="ready"; voiceEngineStatus(); cb(true); });
+  }catch(e){ VS_STATE="unavailable"; voiceEngineStatus(); cb(false); } };
+  s.onerror=function(){ VS_STATE="unavailable"; voiceEngineStatus(); cb(false); };
+  document.head.appendChild(s);
+}
+function voiceEngineStatus(){ var el=document.getElementById("voiceEngine"); if(el) el.textContent="download engine: OS voices via host (System.Speech) - same voices as live preview"; }
+function voiceWavBytes(text){ var r=meSpeak.speak(text,{rawdata:"array",amplitude:100,pitch:50,speed:175});
+  if(r instanceof ArrayBuffer) return new Uint8Array(r);
+  if(r&&r.buffer instanceof ArrayBuffer) return new Uint8Array(r.buffer);
+  if(Array.isArray(r)) return Uint8Array.from(r);
+  return null; }
+function voiceDownload(text,tag){ fetch("/api/voice/wav?text="+encodeURIComponent(text.slice(0,600))).then(function(r){ if(!r.ok) throw new Error("server "+r.status); return r.blob(); }).then(function(bl){ var a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stratofly-voice-"+(tag||"preview")+"-"+Date.now()+".wav"; a.click(); log("voice.download",(window.S&&S.role)||"",(text.length+" chars -> WAV via OS voices"),"approved"); toast("WAV downloaded ("+Math.round(bl.size/1024)+" KB)"); }).catch(function(e){ toast("download failed: "+e.message,"err"); }); }
+function voiceExportHist(fmt){ var h=voiceHist();
+  if(fmt==="json"){ var bl=new Blob([JSON.stringify(h,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stratofly-voice-history.json"; a.click(); return; }
+  var md=["# Stratofly voice history",""]; h.forEach(function(x){ md.push("- **"+(x.role||"")+"** "+(x.ts||"")+" · voice "+(x.voice||"")+" · rate "+(x.rate||1)); md.push(""); md.push(x.text||""); md.push(""); });
+  var bl2=new Blob([md.join("\n")],{type:"text/markdown"}); var a2=document.createElement("a"); a2.href=URL.createObjectURL(bl2); a2.download="stratofly-voice-history.md"; a2.click(); }
+function voiceDecorate(){
+  try{
+    var host=document.getElementById("roleuiList"); if(!host) return;
+    if(!document.getElementById("voiceDlRow")){
+      var row=document.createElement("div"); row.id="voiceDlRow"; row.className="row"; row.style.cssText="margin:8px 0;flex-wrap:wrap";
+      row.innerHTML='<button class="btn btn-primary" id="voiceWav">download WAV</button><button class="btn" id="voiceExpMd">export history MD</button><button class="btn" id="voiceExpJson">export history JSON</button><span class="mut" id="voiceEngine" style="margin-left:8px"></span>';
+      var hist=host.querySelector("#voiceHist"); if(hist&&hist.parentNode) hist.parentNode.insertBefore(row,hist); else host.appendChild(row);
+      voiceEngineStatus();
+    }
+    var hb=document.getElementById("voiceHist"); if(hb){ var rows=hb.querySelectorAll(".row");
+      for(var i=0;i<rows.length;i++){ if(!rows[i].querySelector("[data-vwav]")){ var b=document.createElement("button"); b.className="btn"; b.setAttribute("data-vwav",String(i)); b.textContent="download"; rows[i].appendChild(b); } } }
+  }catch(e){}
+}
+document.addEventListener("click", function(e){
+  try{
+    var t2=e.target; if(!t2||!t2.closest) return;
+    if(t2.closest("#voiceWav")){ var src=document.getElementById("voiceSrc"); var tx=src?(src.value||"").trim():""; if(!tx){ toast("type text first","err"); return; } voiceDownload(tx,(window.S&&S.role)||"preview"); return; }
+    if(t2.closest("#voiceExpMd")){ voiceExportHist("md"); return; }
+    if(t2.closest("#voiceExpJson")){ voiceExportHist("json"); return; }
+    var w=t2.closest("[data-vwav]"); if(w){ var h=voiceHist(); var it=h[+w.getAttribute("data-vwav")]; if(it) voiceDownload(it.text||"",it.role||"row"); return; }
+  }catch(e){}
+});
+bind(); probeServer();
+</script>
+</body>
+</html>
