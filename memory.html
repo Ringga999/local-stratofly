@@ -129,7 +129,8 @@ function loadCcdSummary(){
   var net=s.genesis||"testnet";
   sum.innerHTML='<span class="chip '+(window.concordium?"ok":"")+'">Concordium wallet: '+(window.concordium?"detected (top frame)":"not injected")+'</span>'
     +'<span class="chip">network: '+net+'</span>'
-    +'<span class="chip">tokens: '+tokens+'</span>'
+    +'<span class="chip">tokens (registry): '+((s.registry&&s.registry.length)?s.registry.length:2)+'</span>'
+    +'<span class="chip">tokens (session): '+tokens+'</span>'
     +'<span class="chip">session: '+(s.sessionOk?"ok":"not connected")+'</span>';
  }).catch(function(e){ var s=document.getElementById("ccdSummary"); if(s) s.innerHTML='<span class="mut">status load err: '+e.message+'</span>'; });
 }
