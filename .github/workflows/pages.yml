@@ -13,7 +13,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python tools/build_demo.py
+      - name: Build demo
+        env:
+          SF_DEMO_OUT: demo_out
+        run: python tools/build_demo.py
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
