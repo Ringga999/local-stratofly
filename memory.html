@@ -35,7 +35,7 @@ iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-rad
 #ckCcdChips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style><script src="./demo/seed.js"></script><script src="./demo/shim.js"></script></head><body>
 <header><button class="btn" onclick="location.href='./index.html'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
-<div class="tabs" id="tabs"><button class="tab" data-tab="stellar">Stellar &middot; anchor</button><button class="tab" data-tab="browse">Browser &middot; forget</button><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
+<div class="tabs" id="tabs"><button class="tab" data-tab="browse">Browser &middot; forget</button><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button><button class="tab" data-tab="stellar">Stellar &middot; anchor</button></div>
 <div class="wrap"><div id="paneStellar" class="pane hidden">
  <div class="card"><h2>Stellar &middot; memory fingerprint anchor (testnet)</h2>
   <div class="mut" style="font-size:11px">Fingerprint = sha256 of this agent's recent local entries (Stellar-side fingerprint; Sepolia keeps its own Merkle root - disclosed honestly). Anchor = payment-to-self with MEMO_HASH; Verify reads the memo back from Horizon. Testnet only, tiny amount.</div>
