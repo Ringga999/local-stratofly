@@ -35,8 +35,16 @@ iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-rad
 #ckCcdChips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 </style><script src="./demo/seed.js"></script><script src="./demo/shim.js"></script></head><body>
 <header><button class="btn" onclick="location.href='./index.html'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
-<div class="tabs" id="tabs"><button class="tab" data-tab="browse">Browser &middot; forget</button><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
-<div class="wrap"><div id="paneBrowse" class="pane hidden">
+<div class="tabs" id="tabs"><button class="tab" data-tab="stellar">Stellar &middot; anchor</button><button class="tab" data-tab="browse">Browser &middot; forget</button><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button></div>
+<div class="wrap"><div id="paneStellar" class="pane hidden">
+ <div class="card"><h2>Stellar &middot; memory fingerprint anchor (testnet)</h2>
+  <div class="mut" style="font-size:11px">Fingerprint = sha256 of this agent's recent local entries (Stellar-side fingerprint; Sepolia keeps its own Merkle root - disclosed honestly). Anchor = payment-to-self with MEMO_HASH; Verify reads the memo back from Horizon. Testnet only, tiny amount.</div>
+  <div class="row" style="margin:10px 0;gap:8px"><select id="stAgent" style="flex:1"></select><button class="btn btn-primary" id="stRun">Anchor now</button><button class="btn" id="stVerify">Verify proof</button></div>
+  <div class="mut" id="stStatus" style="margin-top:8px">pick an agent</div>
+  <div class="mono" id="stLinks" style="margin-top:6px"></div>
+ </div>
+</div>
+<div id="paneBrowse" class="pane hidden">
  <div class="card"><h2>Memory Browser &middot; read &amp; forget (local only)</h2>
   <div class="mut" style="font-size:11px">Deleting local rows changes your Merkle root: previous on-chain checkpoints stop MATCHing until you re-anchor. Hashes already on-chain stay as history (tamper-evidence), they are never erased.</div>
   <div class="row" style="margin:10px 0;gap:8px"><select id="brAgent" style="flex:1"><option value="">all agents</option></select><button class="btn" id="brRefresh">refresh</button><button class="btn btn-danger" id="brForget" disabled>Forget selected</button><span class="mut mono" id="brStatus"></span></div>
@@ -85,6 +93,22 @@ function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+" "
 function jpost(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
 function toast(m,k){var t=$("toast");t.textContent=m;t.className="toast show "+(k||"");setTimeout(function(){t.className="toast";},3200);}
 var MEM={},LASTTX="",AGENTS=[];
+function stellarLinks(j){ var el=document.getElementById("stLinks"); if(!el) return;
+ el.innerHTML = (j&&j.horizon) ? ('<a href="'+j.horizon+'" target="_blank" rel="noopener">Horizon tx</a> &middot; root '+esc(j.root||"")) : '<span class="mut">no on-chain anchor yet</span>'; }
+function stellarProof(){ var ag=(document.getElementById("stAgent")||{}).value; if(!ag) return; var st=document.getElementById("stStatus");
+ jget("/api/stellar/proof?agent="+encodeURIComponent(ag)).then(function(j){
+  if(j.ok){ st.textContent="proof: memo "+j.memo_type+" match="+j.match; stellarLinks(j); }
+  else { st.textContent="no anchor yet for "+ag; stellarLinks(null); }
+ }).catch(function(e){ st.textContent="proof err: "+e.message; }); }
+function stellarAnchor(){ var ag=(document.getElementById("stAgent")||{}).value; if(!ag) return; var st=document.getElementById("stStatus");
+ st.textContent="anchoring... (submit to testnet, ~10s)";
+ fetch("/api/stellar/anchor?agent="+encodeURIComponent(ag), {method:"POST", headers:{"Content-Type":"application/json"}}).then(function(r){ return r.json(); }).then(function(j){
+  if(j.ok){ st.textContent="anchored: "+j.tx.slice(0,12)+"... root "+j.root.slice(0,12)+"..."; stellarLinks(j); stellarProof(); }
+  else { st.textContent="anchor failed: "+(j.error||"?"); }
+ }).catch(function(e){ st.textContent="anchor err: "+e.message; }); }
+function stellarLoadAgents(){ jget("/api/state").then(function(s){ var sel=document.getElementById("stAgent"); if(!sel) return; var cur=sel.value;
+ sel.innerHTML=""; (s.agents||[]).forEach(function(a){ var o=document.createElement("option"); o.value=a.id; o.textContent=a.id; sel.appendChild(o); });
+ if(cur) sel.value=cur; stellarProof(); }).catch(function(e){ var st=document.getElementById("stStatus"); if(st) st.textContent="state err: "+e.message; }); }
 function renderBrowse(){
  var ag=(document.getElementById("brAgent")||{}).value||"";
  var tb=document.getElementById("brTable"); if(!tb) return;
@@ -107,6 +131,7 @@ function switchTab(name){
  pm.classList.toggle("hidden", name!=="mem");
  pc.classList.toggle("hidden", !(name==="ccd"&&ccdOn));
   var pb=document.getElementById("paneBrowse"); if(pb){ pb.classList.toggle("hidden", name!=="browse"); if(name==="browse"){ renderBrowse(); } }
+  var pst=document.getElementById("paneStellar"); if(pst){ pst.classList.toggle("hidden", name!=="stellar"); if(name==="stellar"){ stellarLoadAgents(); } }
  var ps=document.getElementById("paneSet"); if(ps){ ps.classList.toggle("hidden", name!=="set"); }
  if(name==="ccd"&&ccdOn){
    var fr=document.getElementById("ccdFrame");
@@ -149,6 +174,11 @@ function bridgeWalletNow(){ var fr=document.getElementById("ccdFrame"); if(!fr) 
   if(!confirm("Forget "+ids.length+" local row(s)? This changes your Merkle root; re-anchor afterwards to restore MATCH.")) return;
   jpost("/api/memory/forget?rowids="+ids.join(","), {}).then(function(j){ toast(j.ok?("forgotten: "+j.deleted):("forget failed: "+(j.error||"?")), j.ok?"ok":"err"); renderBrowse(); }).catch(function(e){ toast("forget err: "+e.message,"err"); });
  }; }
+})();
+(function(){
+ var sel=document.getElementById("stAgent"); if(sel){ sel.onchange=function(){ stellarProof(); }; }
+ var br=document.getElementById("stRun"); if(br){ br.onclick=function(){ stellarAnchor(); }; }
+ var bv=document.getElementById("stVerify"); if(bv){ bv.onclick=function(){ stellarProof(); }; }
 })();
 function renderSet(){
  var ccdOn = localStorage.getItem("sf_ccd_on")!=="0";
