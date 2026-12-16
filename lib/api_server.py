@@ -15,6 +15,7 @@ from lib import onboard, persona, chain_relay, role_registry, plugin_manager
 from lib import growth
 from lib import concordium_read
 from lib import connectors
+from lib import stellar_adapter
 from lib import ccd_adapter
 from lib import work_settings
 from config import REPORTS_DIR
@@ -641,6 +642,10 @@ class Handler(BaseHTTPRequestHandler):
                 try: lm = int((q3.get("limit") or ["50"])[0])
                 except Exception: lm = 50
                 self._send_json({"ok": True, "entries": memory.list_entries(ag, min(lm, 500))})
+            elif p.startswith("/api/stellar/proof"):
+                import urllib.parse as _up5
+                ag5 = (_up5.parse_qs(_up5.urlparse(p).query).get("agent") or [""])[0]
+                self._send_json(stellar_adapter.proof(ag5))
             elif p == "/api/memory/status":
                 self._send_json(_memory_status())
             elif p == "/api/roles":
@@ -793,6 +798,10 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json({"ok": False, "error": "rowids must be list (<=200)"}, 400); return
                 n = memory.forget_entries(ids)
                 self._send_json({"ok": True, "deleted": n})
+            elif p.startswith("/api/stellar/anchor"):
+                import urllib.parse as _up6
+                ag6 = (_up6.parse_qs(_up6.urlparse(p).query).get("agent") or [""])[0]
+                self._send_json(stellar_adapter.anchor(ag6))
             elif p == "/api/memory/mode":
                 self._send_json(_memory_mode(b))
             elif p.startswith("/api/ccd/"):
