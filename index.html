@@ -115,7 +115,7 @@ label{font-size:10px;color:var(--mut);display:block;margin-top:6px}
 <button class="btn" data-act="open-settings">Settings</button>
 <button class="btn" data-act="open-plugins">Plugins</button>
 <button class="btn" data-act="open-tutorial">Tutorial</button>
-           <button class="btn" onclick="location.href='/work'">Workspaces</button>
+           <button class="btn" onclick="location.href='./work.html'">Workspaces</button>
            <button class="btn" id="connectWalletBtn" data-act="connect-wallet">Connect Wallet</button>
            <span class="mono" id="walletStatus" style="margin-left:5px;font-size:10px;color:var(--mut)"></span>
 <span class="tag" id="clock"></span></header>
@@ -146,7 +146,7 @@ label{font-size:10px;color:var(--mut);display:block;margin-top:6px}
 
  <div class="card"><h2>Memory &middot; On-Chain Anchoring</h2>
    <div class="statusline" id="memStatus">checking&#8230;</div>
-   <div class="row" style="margin-top:6px"><button class="btn btn-primary" onclick="location.href='/memory'">Open Memory page</button></div>
+   <div class="row" style="margin-top:6px"><button class="btn btn-primary" onclick="location.href='./memory.html'">Open Memory page</button></div>
    <div class="mut" style="font-size:10px;margin-top:5px">Mode, signer, checkpoints and Etherscan proof live on the dedicated Memory page. Two chains, two stories: Sepolia = memory; Concordium = identity.</div></div>
  <div class="card full"><h2>Activity Feed</h2><div id="activityBox" class="mut">loading&#8230;</div></div>
 </div>
@@ -266,8 +266,8 @@ async function act(a,id,btn){try{
                 return;
             }
  if(a==="close-tutorial"){$("tutModal").classList.remove("show");return;}
- if(a==="open-work"){location.href="/work?agent="+encodeURIComponent(id)+"&role="+encodeURIComponent(((CFG.agents||{})[id]||{}).role||"");return;}
- if(a==="use-sugg"){location.href="/work?agent="+encodeURIComponent(id)+"&role="+encodeURIComponent(((CFG.agents||{})[id]||{}).role||"")+"&suggest="+encodeURIComponent(b?b.getAttribute("data-prompt")||"":"");return;}
+ if(a==="open-work"){location.href="./work.html?agent="+encodeURIComponent(id)+"&role="+encodeURIComponent(((CFG.agents||{})[id]||{}).role||"");return;}
+ if(a==="use-sugg"){location.href="./work.html?agent="+encodeURIComponent(id)+"&role="+encodeURIComponent(((CFG.agents||{})[id]||{}).role||"")+"&suggest="+encodeURIComponent(b?b.getAttribute("data-prompt")||"":"");return;}
  if(a==="stop-agent"){var p={agents:{}};p.agents[id]={enabled:false,autonomous:false};var r=await jpost("/api/settings",p);toast("stopped (future runs paused): "+(r.changed||[]).join(", "),"ok");await loadState();return;}
  if(a==="set-accent"){setAccent(id);return;}
  if(a==="close-settings"){$("setModal").classList.remove("show");return;}
@@ -638,7 +638,7 @@ document.addEventListener('click',function(e){
   if(!id){var m=card.textContent.match(/[A-Za-z0-9_\-]{2,}/);if(m)id=m[1];}
   if(!id)return;
   e.stopPropagation(); e.preventDefault();
-  location.href='/work?agent='+encodeURIComponent(id)+'&role='+encodeURIComponent(ROLE[id]||'');
+  location.href='./work.html?agent='+encodeURIComponent(id)+'&role='+encodeURIComponent(ROLE[id]||'');
 },true);
 })();
 </script>
