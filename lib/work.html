@@ -488,7 +488,7 @@ function renderPacksView(el){
       var items=(j.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
       if(!items.length)return; shown+=items.length;
       h+='<div class="micro" style="margin:10px 0 4px"><b>'+esc(g[1])+'</b> <span class="badge">'+items.length+'</span></div>';
-      h+=items.map(function(pl){var on=en.indexOf(pl.id)>=0;var rec=roleNow&&((pl.roles||[]).indexOf(roleNow)>=0);var link=pl.repo?' <a class="mono" href="'+esc(pl.repo)+'" target="_blank" rel="noopener">'+esc(pl.repo.replace("https://github.com/",""))+'</a>':'';return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+link+(rec?' <b style="color:#8ce99a">· recommended for '+esc(roleNow)+'</b>':'')+'</small></div><button data-packview="'+esc(pl.id)+'">view pack</button><button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>';}).join("");
+      h+=items.map(function(pl){var on=en.indexOf(pl.id)>=0;var rec=roleNow&&((pl.roles||[]).indexOf(roleNow)>=0);var link=pl.repo?' <a class="mono" href="'+esc(pl.repo)+'" target="_blank" rel="noopener">'+esc(pl.repo.replace("https://github.com/",""))+'</a>':'';return '<div class="row"><div class="g"><b>'+esc(pl.name)+'</b><small>'+esc(pl.notes||"")+link+(rec?' <b style="color:#8ce99a">· recommended for '+esc(roleNow)+'</b>':'')+'</small></div><button data-packview="'+esc(pl.id)+'">view pack</button>'+((pl.status==="user-defined")?'<button data-upedit="'+esc(pl.id)+'">edit</button><button data-updel="'+esc(pl.id)+'">delete</button>':'')+'<button data-pack="'+esc(pl.id)+'">'+(on?"disable":"enable")+'</button></div>';}).join("");
     });
     h+='<div class="mut" style="font-size:10px;margin-top:6px">'+shown+' shown / '+(j.plugins||[]).length+' cataloged · prompt-packs only, no third-party code executed</div>';
     el.innerHTML=h;
@@ -526,6 +526,40 @@ document.addEventListener("click", function(e){
           if(window.__packsEl){ fetch("/api/plugins").then(function(r){return r.json();}).then(function(jj){ window.__packsJ=jj; renderPacksView(window.__packsEl); }); }
         } else { if(window.toast) toast((j&&j.error)||"add failed","err"); }
       }).catch(function(){ if(window.toast) toast("add failed","err"); });
+  }catch(x){}
+});
+function sfUpReload(){ try{ if(window.loadPlugins) loadPlugins(); if(window.__packsEl){ fetch("/api/plugins").then(function(r){return r.json();}).then(function(jj){ window.__packsJ=jj; renderPacksView(window.__packsEl); }); } }catch(e){} }
+function sfUpEditOpen(id){
+  try{
+    var src=(window.PLUG&&PLUG.plugins&&PLUG.plugins.length)?PLUG:(window.__packsJ||{plugins:[]});
+    var p=null; var arr=src.plugins||[]; for(var i=0;i<arr.length;i++){ if(arr[i].id===id){ p=arr[i]; break; } }
+    if(!p){ if(window.toast) toast("pack not found","err"); return; }
+    var ov=document.getElementById("sfPackEdit");
+    if(!ov){ ov=document.createElement("div"); ov.id="sfPackEdit"; ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:flex;align-items:center;justify-content:center";
+      ov.innerHTML='<div style="background:#0b0f14;border:1px solid #2a3441;border-radius:10px;max-width:560px;width:92%;padding:16px"><b>Edit user pack</b><div class="row" style="margin:8px 0"><input id="sfUeName" style="flex:1"><select id="sfUeCat"><option value="ai-coding">AI Coding & Agent Skills</option><option value="ui-design">UI/UX & Design Tools</option><option value="video">Video & Animation</option><option value="infra">AI Infra & Deployment</option><option value="re-utils">RevEng/Security/Utils</option><option value="specialized">Specialized AI & Dev</option></select></div><textarea id="sfUePack" style="width:100%;min-height:70px"></textarea><div class="row" style="margin:8px 0"><input id="sfUeRepo" placeholder="repo url (optional)" style="flex:1"><button class="btn btn-primary" data-upsave="1">save</button><button class="btn" data-upcancel="1">cancel</button></div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function(e){ if(e.target===ov) ov.style.display="none"; });
+    }
+    window.__upEditId=id; ov.style.display="flex";
+    document.getElementById("sfUeName").value=p.name||""; document.getElementById("sfUeCat").value=p.category||"ai-coding";
+    document.getElementById("sfUePack").value=p.prompt_pack||""; document.getElementById("sfUeRepo").value=p.repo||"";
+  }catch(e){ if(window.toast) toast("edit open error","err"); }
+}
+document.addEventListener("click", function(e){
+  try{
+    var t=e.target; if(!t||!t.closest) return;
+    var ed=t.closest("[data-upedit]"); if(ed){ sfUpEditOpen(ed.getAttribute("data-upedit")); return; }
+    var dl=t.closest("[data-updel]"); if(dl){ var id=dl.getAttribute("data-updel");
+      if(confirm("Delete user pack "+id+"? It will also be disabled for all agents.")){
+        fetch("/api/plugins/user-remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id})})
+          .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(window.toast) toast("user pack removed","ok"); sfUpReload(); } else if(window.toast) toast((j&&j.error)||"remove failed","err"); });
+      } return; }
+    if(t.closest("[data-upcancel]")){ var ov=document.getElementById("sfPackEdit"); if(ov) ov.style.display="none"; return; }
+    if(t.closest("[data-upsave]")){
+      var body={id:window.__upEditId,name:document.getElementById("sfUeName").value,category:document.getElementById("sfUeCat").value,pack:document.getElementById("sfUePack").value,repo:document.getElementById("sfUeRepo").value};
+      fetch("/api/plugins/user-update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+        .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(window.toast) toast("user pack updated","ok"); var ov2=document.getElementById("sfPackEdit"); if(ov2) ov2.style.display="none"; sfUpReload(); } else if(window.toast) toast((j&&j.error)||"update failed","err"); });
+      return; }
   }catch(x){}
 });
 function renderNav(){
