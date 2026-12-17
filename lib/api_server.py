@@ -849,6 +849,35 @@ class Handler(BaseHTTPRequestHandler):
                 s["updated"] = int(time.time())
                 work_settings.save(ag, s)
                 self._send_json({"ok": True, "settings": s})
+            elif p == "/api/plugins/user-update":
+                pid = (b.get("id") or "").strip()
+                if not pid.startswith("user-"): self._send_json({"ok": False, "error": "only user-defined packs can be edited"}, 400); return
+                nm = (b.get("name") or "").strip(); cat = (b.get("category") or "").strip()
+                pk = (b.get("pack") or "").strip(); rp = (b.get("repo") or "").strip()
+                if len(nm) < 2 or len(nm) > 40: self._send_json({"ok": False, "error": "name must be 2-40 chars"}, 400); return
+                if len(pk) < 10 or len(pk) > 500: self._send_json({"ok": False, "error": "pack must be 10-500 chars"}, 400); return
+                if cat not in ("ai-coding", "ui-design", "video", "infra", "re-utils", "specialized"): self._send_json({"ok": False, "error": "unknown category"}, 400); return
+                d = settings.load(); ups = d.get("user_packs") or []
+                hit = [u for u in ups if u.get("id") == pid]
+                if not hit: self._send_json({"ok": False, "error": "unknown user pack"}, 400); return
+                u = hit[0]; u["name"] = nm; u["category"] = cat; u["prompt_pack"] = pk; u["repo"] = rp
+                settings.save(d)
+                try: memory.log_event("plugin", "audit", "packs.user_update", pid, "user pack edited: " + nm, -1)
+                except Exception: pass
+                self._send_json({"ok": True, "id": pid})
+            elif p == "/api/plugins/user-remove":
+                pid = (b.get("id") or "").strip()
+                if not pid.startswith("user-"): self._send_json({"ok": False, "error": "only user-defined packs can be removed"}, 400); return
+                d = settings.load(); ups = d.get("user_packs") or []
+                keep = [u for u in ups if u.get("id") != pid]
+                if len(keep) == len(ups): self._send_json({"ok": False, "error": "unknown user pack"}, 400); return
+                d["user_packs"] = keep
+                ap = d.get("agent_plugins") or {}
+                for k in ap: ap[k] = [x for x in (ap[k] or []) if x != pid]
+                settings.save(d)
+                try: memory.log_event("plugin", "audit", "packs.user_remove", pid, "user pack removed", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "id": pid})
             elif p == "/api/plugins/add":
                 nm = (b.get("name") or "").strip(); cat = (b.get("category") or "").strip()
                 pk = (b.get("pack") or "").strip(); rp = (b.get("repo") or "").strip()
