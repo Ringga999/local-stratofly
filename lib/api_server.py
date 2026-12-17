@@ -808,7 +808,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(stellar_policy.set_kill(active7))
             elif p.startswith("/api/stellar/pay"):
                 import urllib.parse as _up8
-                params8 = _up7.parse_qs(_up7.urlparse(p).query)
+                params8 = _up8.parse_qs(_up8.urlparse(p).query)
                 dest8 = (params8.get("dest") or [""])[0]
                 amt8 = (params8.get("amount") or ["0"])[0]
                 self._send_json(stellar_policy.check_payment(dest8, float(amt8)))
