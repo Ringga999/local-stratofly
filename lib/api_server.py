@@ -882,7 +882,7 @@ class Handler(BaseHTTPRequestHandler):
                 nm = (b.get("name") or "").strip(); cat = (b.get("category") or "").strip()
                 pk = (b.get("pack") or "").strip(); rp = (b.get("repo") or "").strip()
                 if len(nm) < 2 or len(nm) > 40: self._send_json({"ok": False, "error": "name must be 2-40 chars"}, 400); return
-                if len(pk) < 10 or pk > 500: self._send_json({"ok": False, "error": "pack must be 10-500 chars"}, 400); return
+                if len(pk) < 10 or len(pk) > 500: self._send_json({"ok": False, "error": "pack must be 10-500 chars"}, 400); return
                 if cat not in ("ai-coding", "ui-design", "video", "infra", "re-utils", "specialized"): self._send_json({"ok": False, "error": "unknown category"}, 400); return
                 import re as _re
                 pid = "user-" + _re.sub(r"[^a-z0-9]+", "-", nm.lower()).strip("-")[:32]
