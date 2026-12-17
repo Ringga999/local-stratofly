@@ -37,6 +37,11 @@ iframe.ccd-frame{width:100%;height:780px;border:1px solid var(--line);border-rad
 <header><button class="btn" onclick="location.href='/'">&larr; Control room</button><h1>Memory &middot; local-first, chain as bonus proof</h1><span class="mut mono" id="hMode"></span></header>
 <div class="tabs" id="tabs"><button class="tab" data-tab="browse">Browser &middot; forget</button><button class="tab active" data-tab="mem">Memory · Sepolia/local</button><button class="tab" data-tab="ccd">Concordium · identity</button><button class="tab" data-tab="set">Settings · chains</button><button class="tab" data-tab="stellar">Stellar &middot; anchor</button></div>
 <div class="wrap"><div id="paneStellar" class="pane hidden">
+ <div class="card"><h2>Stellar &middot; wallet policy (agent spending limits)</h2>
+  <div class="mut" style="font-size:11px">Human-set spending policy for agent payments on Stellar testnet. Kill-switch refuses all payments; approved recipients gate payments; daily budget caps total spend. Every decision audited.</div>
+  <div class="row" style="margin:10px 0;gap:8px"><button class="btn" id="stKillOn">Activate kill-switch</button><button class="btn" id="stKillOff">Deactivate kill-switch</button></div>
+  <div class="mono" id="stPolicy" style="margin-top:8px">loading policy...</div>
+ </div>
  <div class="card"><h2>Stellar &middot; memory fingerprint anchor (testnet)</h2>
   <div class="mut" style="font-size:11px">Fingerprint = sha256 of this agent's recent local entries (Stellar-side fingerprint; Sepolia keeps its own Merkle root - disclosed honestly). Anchor = payment-to-self with MEMO_HASH; Verify reads the memo back from Horizon. Testnet only, tiny amount.</div>
   <div class="row" style="margin:10px 0;gap:8px"><select id="stAgent" style="flex:1"></select><button class="btn btn-primary" id="stRun">Anchor now</button><button class="btn" id="stVerify">Verify proof</button></div>
@@ -93,6 +98,10 @@ function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+" "
 function jpost(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
 function toast(m,k){var t=$("toast");t.textContent=m;t.className="toast show "+(k||"");setTimeout(function(){t.className="toast";},3200);}
 var MEM={},LASTTX="",AGENTS=[];
+function stellarPolicy(){ jget("/api/stellar/policy").then(function(j){ var el=document.getElementById("stPolicy"); if(!el) return;
+ if(j.ok){ var p=j.policy; el.innerHTML="Status: "+(p.kill_active?"<span style='color:#f88'>KILL ACTIVE</span>":"<span style='color:#8f8'>active</span>")+" &middot; Budget: "+p.daily_budget_xlm+" XLM/day &middot; Spent today: "+p.spent_today.toFixed(2)+" &middot; Approved: "+(p.approved_recipients.length?p.approved_recipients.join(", "):"(none - payments refused)"); }
+ else { el.innerHTML="policy err"; } }).catch(function(e){ var el=document.getElementById("stPolicy"); if(el) el.innerHTML="policy err: "+e.message; }); }
+function stellarKill(active){ fetch("/api/stellar/kill?active="+active, {method:"POST", headers:{"Content-Type":"application/json"}}).then(function(r){ return r.json(); }).then(function(){ stellarPolicy(); }); }
 function stellarLinks(j){ var el=document.getElementById("stLinks"); if(!el) return;
  el.innerHTML = (j&&j.horizon) ? ('<a href="'+j.horizon+'" target="_blank" rel="noopener">Horizon tx</a> &middot; root '+esc(j.root||"")) : '<span class="mut">no on-chain anchor yet</span>'; }
 function stellarProof(){ var ag=(document.getElementById("stAgent")||{}).value; if(!ag) return; var st=document.getElementById("stStatus");
@@ -131,7 +140,7 @@ function switchTab(name){
  pm.classList.toggle("hidden", name!=="mem");
  pc.classList.toggle("hidden", !(name==="ccd"&&ccdOn));
   var pb=document.getElementById("paneBrowse"); if(pb){ pb.classList.toggle("hidden", name!=="browse"); if(name==="browse"){ renderBrowse(); } }
-  var pst=document.getElementById("paneStellar"); if(pst){ pst.classList.toggle("hidden", name!=="stellar"); if(name==="stellar"){ stellarLoadAgents(); } }
+  var pst=document.getElementById("paneStellar"); if(pst){ pst.classList.toggle("hidden", name!=="stellar"); if(name==="stellar"){ stellarLoadAgents(); stellarPolicy(); } }
  var ps=document.getElementById("paneSet"); if(ps){ ps.classList.toggle("hidden", name!=="set"); }
  if(name==="ccd"&&ccdOn){
    var fr=document.getElementById("ccdFrame");
@@ -177,6 +186,8 @@ function bridgeWalletNow(){ var fr=document.getElementById("ccdFrame"); if(!fr) 
 })();
 (function(){
  var sel=document.getElementById("stAgent"); if(sel){ sel.onchange=function(){ stellarProof(); }; }
+ var ko=document.getElementById("stKillOn"); if(ko){ ko.onclick=function(){ stellarKill(true); }; }
+ var kf=document.getElementById("stKillOff"); if(kf){ kf.onclick=function(){ stellarKill(false); }; }
  var br=document.getElementById("stRun"); if(br){ br.onclick=function(){ stellarAnchor(); }; }
  var bv=document.getElementById("stVerify"); if(bv){ bv.onclick=function(){ stellarProof(); }; }
 })();
