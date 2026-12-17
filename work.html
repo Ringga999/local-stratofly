@@ -481,8 +481,7 @@ function renderPacksView(el){
     var j=window.__packsJ||{plugins:[],enabled:{}}; var en=(j.enabled||{})[(window.S&&S.agent)||""]||[]; var roleNow=(window.S&&S.role)||"";
     var q=(window.__packQ||"").toLowerCase();
     var G=[["ai-coding","AI Coding & Agent Skills"],["ui-design","UI/UX & Design Tools"],["video","Video & Animation Generation"],["infra","AI Infrastructure & Deployment"],["re-utils","Reverse Engineering, Security & Utils"],["specialized","Specialized AI & Dev Tools"]];
-    var h='<div class="row"><input data-packq="1" placeholder="search packs..." value="'+esc(window.__packQ||"")+'" style="flex:1"></div>'
-    +'<div class="row" style="margin:8px 0 2px"><input data-upname="1" placeholder="pack name" style="flex:1"><select data-upcat="1"><option value="ai-coding">AI Coding & Agent Skills</option><option value="ui-design">UI/UX & Design Tools</option><option value="video">Video & Animation</option><option value="infra">AI Infra & Deployment</option><option value="re-utils">RevEng/Security/Utils</option><option value="specialized">Specialized AI & Dev</option></select></div><div class="row"><textarea data-uppack="1" placeholder="prompt pack (what the agent should always do)" style="flex:1;min-height:52px"></textarea></div><div class="row"><input data-uprepo="1" placeholder="repo url (optional)" style="flex:1"><button class="btn" data-upadd="1">add custom pack</button></div>';
+    var h='<div class="row"><input data-packq="1" placeholder="search packs..." value="'+esc(window.__packQ||"")+'" style="flex:1"></div><div class="row" style="margin:6px 0"><button class="btn" data-upnew="1">+ create new pack</button></div>';
     var shown=0;
     G.forEach(function(g){
       var items=(j.plugins||[]).filter(function(p){return (p.category||"specialized")===g[0];}).filter(function(p){if(!q)return true;return ((p.name||"")+" "+(p.notes||"")+" "+(p.repo||"")).toLowerCase().indexOf(q)>=0;});
@@ -559,6 +558,28 @@ document.addEventListener("click", function(e){
       var body={id:window.__upEditId,name:document.getElementById("sfUeName").value,category:document.getElementById("sfUeCat").value,pack:document.getElementById("sfUePack").value,repo:document.getElementById("sfUeRepo").value};
       fetch("/api/plugins/user-update",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
         .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(window.toast) toast("user pack updated","ok"); var ov2=document.getElementById("sfPackEdit"); if(ov2) ov2.style.display="none"; sfUpReload(); } else if(window.toast) toast((j&&j.error)||"update failed","err"); });
+      return; }
+  }catch(x){}
+});
+function sfUpNewOpen(){
+  var ov=document.getElementById("sfPackNew");
+  if(!ov){ ov=document.createElement("div"); ov.id="sfPackNew"; ov.style.cssText="position:fixed;inset:0;background:#0b0f14;z-index:998;overflow:auto";
+    ov.innerHTML='<div style="max-width:640px;margin:40px auto;padding:0 16px"><div class="row" style="justify-content:space-between"><b>Create new skill pack</b><button class="btn" data-upnewcancel="1">close</button></div><div class="mut" style="font-size:11px;margin:6px 0 14px">A quiet page for one job: define what an agent should always do. Stored locally as user-defined; no code is executed.</div><label class="micro">name</label><input id="sfUnName" style="width:100%;margin:4px 0 10px" placeholder="e.g. Fokus Rapat"><label class="micro">category</label><select id="sfUnCat" style="width:100%;margin:4px 0 10px"><option value="ai-coding">AI Coding & Agent Skills</option><option value="ui-design">UI/UX & Design Tools</option><option value="video">Video & Animation</option><option value="infra">AI Infra & Deployment</option><option value="re-utils">RevEng/Security/Utils</option><option value="specialized">Specialized AI & Dev</option></select><label class="micro">prompt pack</label><textarea id="sfUnPack" style="width:100%;min-height:110px;margin:4px 0 10px" placeholder="what the agent should always do"></textarea><label class="micro">repo url (optional)</label><input id="sfUnRepo" style="width:100%;margin:4px 0 14px" placeholder="https://github.com/..."><div class="row"><button class="btn btn-primary" data-upnewsave="1">save pack</button><button class="btn" data-upnewcancel="1">cancel</button></div></div>';
+    document.body.appendChild(ov);
+  }
+  ov.style.display="block";
+  document.getElementById("sfUnName").value=""; document.getElementById("sfUnPack").value=""; document.getElementById("sfUnRepo").value="";
+  document.getElementById("sfUnName").focus();
+}
+document.addEventListener("click", function(e){
+  try{
+    var t=e.target; if(!t||!t.closest) return;
+    if(t.closest("[data-upnew]")){ sfUpNewOpen(); return; }
+    if(t.closest("[data-upnewcancel]")){ var ov=document.getElementById("sfPackNew"); if(ov) ov.style.display="none"; return; }
+    if(t.closest("[data-upnewsave]")){
+      var body={name:document.getElementById("sfUnName").value,category:document.getElementById("sfUnCat").value,pack:document.getElementById("sfUnPack").value,repo:document.getElementById("sfUnRepo").value};
+      fetch("/api/plugins/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+        .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(window.toast) toast("custom pack added: "+j.id,"ok"); var ov=document.getElementById("sfPackNew"); if(ov) ov.style.display="none"; sfUpReload(); } else if(window.toast) toast((j&&j.error)||"add failed","err"); });.catch(function(){ if(window.toast) toast("add failed (server error)","err"); });
       return; }
   }catch(x){}
 });
