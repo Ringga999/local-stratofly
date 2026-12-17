@@ -31,7 +31,7 @@ Agent memory anchored to Stellar testnet with tamper-evident checkpoints, plus a
 
 ## On-chain references (testnet)
 - Stellar account: GDZDVLSG4RHBFIY7FQZ3YFHPYJEASAB5EGJ6WFHELGQEEOBIVJSTHNEZ
-- Checkpoint TX: (populated when S2 adapter lands)
+- Checkpoint TX: 9443004109e349e64aeec3365911bab1cd2b0efc7d8b290063d5893d966dd40f (root 17ad3c8c..., match:true, verified Horizon)
 - Contract ID (Soroban anchor, S1): (populated when S1 lands)
 - Concordium references (separate chain): TX db834f39 / 1d5225cf on token 1595/1596
 
