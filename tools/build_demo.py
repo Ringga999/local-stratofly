@@ -2,7 +2,8 @@
 import pathlib, shutil
 B = pathlib.Path(__file__).resolve().parent.parent
 import os
-OUT = pathlib.Path(os.environ.get("SF_DEMO_OUT", str(pathlib.Path(os.environ.get("TEMP", "C:\\Temp"))/"stratofly_demo")))
+import time as _t
+OUT = pathlib.Path(os.environ.get("SF_DEMO_OUT", str(pathlib.Path(os.environ.get("TEMP", "C:\\Temp"))/("stratofly_demo_%d" % int(_t.time())))))
 if OUT.exists():
     shutil.rmtree(OUT, ignore_errors=True)
     if OUT.exists():
@@ -46,3 +47,4 @@ shutil.copytree(B/"lib"/"static", OUT/"static", dirs_exist_ok=True)
 shutil.copy2(B/"demo"/"seed.js", OUT/"demo"/"seed.js")
 shutil.copy2(B/"demo"/"shim.js", OUT/"demo"/"shim.js")
 print("BUILD demo_out OK:", sorted(p.name for p in OUT.iterdir()))
+print("SERVE_DIR:", OUT)
