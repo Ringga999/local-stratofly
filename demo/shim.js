@@ -22,6 +22,7 @@
   if(path.indexOf("/api/connectors/status") > -1) return Promise.resolve(resp(S["connectors/status"]));
   if(path.indexOf("/api/connectors/read") > -1) return Promise.resolve(resp(S["connectors/read"]));
   if(path.indexOf("/api/voice/wav") > -1) return Promise.resolve(resp({ok:false, simulated:true, error:"static demo: voice unavailable"}, 501));
+  if(path.indexOf("/api/stellar/policy") > -1) return Promise.resolve(resp({ok:true, simulated:true, policy:{daily_budget_xlm:10, approved_recipients:[], kill_active:false, spent_today:0}}));
   if(path.indexOf("/api/stellar/proof") > -1) return Promise.resolve(resp({ok:true, simulated:true, tx:"9443004109e349e64aeec3365911bab1cd2b0efc7d8b290063d5893d966dd40f", root:"17ad3c8cca90e7858927564ba28e6ed7d804ace302318fb9852067122a62d65", memo_type:"hash", match:true, horizon:"https://horizon-testnet.stellar.org/transactions/9443004109e349e64aeec3365911bab1cd2b0efc7d8b290063d5893d966dd40f"}));
   if(path.indexOf("/api/agent/") > -1) return Promise.resolve(resp({ok:true, simulated:true, agent:(S.state.agents||[])[0]||{}}));
   if(path.indexOf("/api/report/") > -1) return Promise.resolve(resp({ok:true, simulated:true, report:{}}));

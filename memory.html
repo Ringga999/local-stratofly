@@ -101,7 +101,7 @@ var MEM={},LASTTX="",AGENTS=[];
 function stellarPolicy(){ jget("/api/stellar/policy").then(function(j){ var el=document.getElementById("stPolicy"); if(!el) return;
  if(j.ok){ var p=j.policy; el.innerHTML="Status: "+(p.kill_active?"<span style='color:#f88'>KILL ACTIVE</span>":"<span style='color:#8f8'>active</span>")+" &middot; Budget: "+p.daily_budget_xlm+" XLM/day &middot; Spent today: "+p.spent_today.toFixed(2)+" &middot; Approved: "+(p.approved_recipients.length?p.approved_recipients.join(", "):"(none - payments refused)"); }
  else { el.innerHTML="policy err"; } }).catch(function(e){ var el=document.getElementById("stPolicy"); if(el) el.innerHTML="policy err: "+e.message; }); }
-function stellarKill(active){ fetch("/api/stellar/kill?active="+active, {method:"POST", headers:{"Content-Type":"application/json"}}).then(function(r){ return r.json(); }).then(function(){ stellarPolicy(); }); }
+function stellarKill(active){ fetch("/api/stellar/kill?active="+active, {method:"POST", headers:{"Content-Type":"application/json"}}).then(function(r){ return r.json(); }).then(function(j){ if(j && j.ok){ stellarPolicy(); } else { var el=document.getElementById("stPolicy"); if(el) el.innerHTML="policy: "+((j&&j.error)||"writes disabled in static demo"); } }); }
 function stellarLinks(j){ var el=document.getElementById("stLinks"); if(!el) return;
  el.innerHTML = (j&&j.horizon) ? ('<a href="'+j.horizon+'" target="_blank" rel="noopener">Horizon tx</a> &middot; root '+esc(j.root||"")) : '<span class="mut">no on-chain anchor yet</span>'; }
 function stellarProof(){ var ag=(document.getElementById("stAgent")||{}).value; if(!ag) return; var st=document.getElementById("stStatus");
