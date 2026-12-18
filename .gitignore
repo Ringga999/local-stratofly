@@ -76,3 +76,4 @@ fix_*.py
 settings_src.txt
 config/work_settings.json
 .openminion/
+stellar_policy.json
