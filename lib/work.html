@@ -579,7 +579,7 @@ document.addEventListener("click", function(e){
     if(t.closest("[data-upnewsave]")){
       var body={name:document.getElementById("sfUnName").value,category:document.getElementById("sfUnCat").value,pack:document.getElementById("sfUnPack").value,repo:document.getElementById("sfUnRepo").value};
       fetch("/api/plugins/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
-        .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(window.toast) toast("custom pack added: "+j.id,"ok"); var ov=document.getElementById("sfPackNew"); if(ov) ov.style.display="none"; sfUpReload(); } else if(window.toast) toast((j&&j.error)||"add failed","err"); });.catch(function(){ if(window.toast) toast("add failed (server error)","err"); });
+        .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(window.toast) toast("custom pack added: "+j.id,"ok"); var ov=document.getElementById("sfPackNew"); if(ov) ov.style.display="none"; sfUpReload(); } else if(window.toast) toast((j&&j.error)||"add failed","err"); }).catch(function(){ if(window.toast) toast("add failed (server error)","err"); });
       return; }
   }catch(x){}
 });
