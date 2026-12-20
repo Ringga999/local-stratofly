@@ -48,3 +48,32 @@ shutil.copy2(B/"demo"/"seed.js", OUT/"demo"/"seed.js")
 shutil.copy2(B/"demo"/"shim.js", OUT/"demo"/"shim.js")
 print("BUILD demo_out OK:", sorted(p.name for p in OUT.iterdir()))
 print("SERVE_DIR:", OUT)
+# DEMO-HOTFIX-GALLERY-QUOTING (session-1, pending session-2 source fix)
+_BROKEN = "onclick=\"location.href='/work?role='+encodeURIComponent(''+esc(n)+'')\">preview</button>"
+_FIXED  = "onclick=\"location.href=\\x27/work?role=\\x27+encodeURIComponent(n)\">preview</button>"
+for _f in OUT.glob("*.html"):
+    _s = _f.read_text(encoding="utf-8")
+    if _BROKEN in _s:
+        _f.write_text(_s.replace(_BROKEN, _FIXED), encoding="utf-8")
+        print("HOTFIX gallery quoting applied:", _f.name)
+# DEMO-GALLERY-STUB (session-1, pending session-2 source fix)
+import re as _re
+_w = OUT / "work.html"
+if _w.exists():
+    _s = _w.read_text(encoding="utf-8")
+    _STUB = "function renderGallery(){ return '<div class=\"blk\"><b class=\"micro\">Role gallery</b> <span class=\"mut\">hidden in static demo pending upstream syntax fix (session-2); full catalog live in dashboard create-select.</span></div>'; }\nfunction chatDecorate"
+    _s2 = _re.sub(r"function renderGallery\(\)\{.*?\nfunction chatDecorate", _STUB, _s, flags=_re.S)
+    if _s2 != _s:
+        _w.write_text(_s2, encoding="utf-8")
+        print("DEMO-GALLERY-STUB applied: work.html")
+# DEMO-RENDEREXTRA-BRACE (session-1, pending session-2 source fix)
+_w = OUT / "work.html"
+if _w.exists():
+    _s = _w.read_text(encoding="utf-8")
+    _old = "g2.selectionStart=g2.selectionEnd=g2.value.length;} }; } } }  return r; };"
+    _new = "g2.selectionStart=g2.selectionEnd=g2.value.length;} }; } }  return r; };"
+    if _s.count(_old) == 1:
+        _w.write_text(_s.replace(_old, _new), encoding="utf-8")
+        print("DEMO-RENDEREXTRA-BRACE applied: work.html")
+    else:
+        print("DEMO-RENDEREXTRA-BRACE anchor count:", _s.count(_old))
