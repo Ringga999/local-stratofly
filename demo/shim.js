@@ -12,6 +12,11 @@
    return Promise.resolve(resp({ok:false, simulated:true, error:"static demo: writes disabled (simulated)"}));
   }
   if(path.indexOf("/api/state") > -1) return Promise.resolve(resp(S.state));
+  if(path.indexOf("/api/roles") > -1) return Promise.resolve(resp(S["roles"] || {ok:true, simulated:true, roles:[], catalog:{}}));
+  if(path.indexOf("/api/work/settings") > -1) return Promise.resolve(resp({ok:true, simulated:true, settings:{quota:12, vis:"any", ratio:"any", mutual:0, active:0, notbot:false, black:"", white:"", views:[]}, quota:12, vis:"any", ratio:"any", mutual:0, active:0, notbot:false, black:"", white:"", views:[]}));
+  if(path.indexOf("/api/work/audit") > -1) return Promise.resolve(resp({ok:true, simulated:true, audit:[]}));
+  if(path.indexOf("/api/growth/dryrun") > -1) return Promise.resolve(resp({ok:true, simulated:true, rows:[], computed:[]}));
+  if(path === "/health" || path.indexOf("/health?") === 0) return Promise.resolve(resp({ok:true, simulated:true, status:"ok"}));
   if(path.indexOf("/api/activity") > -1) return Promise.resolve(resp(S.activity));
   if(path.indexOf("/api/settings") > -1) return Promise.resolve(resp(S.settings));
   if(path.indexOf("/api/env-status") > -1) return Promise.resolve(resp(S["env-status"]));
