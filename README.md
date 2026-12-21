@@ -11,7 +11,7 @@ One crew, every free API. Python stdlib server + vanilla JS UI. No frameworks, n
 | URL | What |
 |---|---|
 | `/` | Control room: live crew, telemetry, activity, add agent, command crew, memory teaser, Concordium verify |
-| `/work` | Workbench: 101 role workspaces (gate modules, Chat, Guide, Packs, Flow, Voice tab, Audit, Settings), growth ledger + reconcile dryrun |
+| `/work` | Workbench: 101 role workspaces (gate modules, Chat, Guide, Packs, Flow, Roles gallery, Voice tab, Audit, Settings), growth ledger + reconcile dryrun |
 | `/memory` | Sepolia/local memory: mode & signer, checkpoints, Merkle verify, Etherscan proofs |
 | `/ccd` | Concordium identity: register/pin/verify (user-signed only) |
 
