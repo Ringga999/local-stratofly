@@ -953,6 +953,7 @@ function renderExtraInner(v){
     el.innerHTML=m?renderRoleModule(m):'<div class="row"><div class="g"><small>module missing</small></div></div>';
     return;
   }
+  if(v==="gallery"){ $("roleuiTitle").textContent="Role gallery"; el.innerHTML=renderGallery(); return; }
   renderRoleUI();
 }
 $("roleuiList").addEventListener("click",function(e){
@@ -1083,7 +1084,6 @@ function renderRoleModuleInner(m){
 }
 function renderRoleUI(){
   var el=$("roleuiList");
-  if(v==="gallery"){ $("roleuiTitle").textContent="Role gallery"; el.innerHTML=renderGallery(); return; }
   if(!ROLE_UI){ el.innerHTML='<div class="empty"><h3>No role config</h3><p>lib/static/roles/&lt;role&gt;.js missing; generic tabs remain (honest fallback).</p></div>'; return; }
   $("roleuiTitle").textContent=(ROLE_UI.role||S.role)+" modules";
   el.innerHTML=(ROLE_UI.modules||[]).filter(function(m){return !(m.config&&m.config.rail);}).map(renderRoleModule).join("");
