@@ -757,7 +757,7 @@ class Handler(BaseHTTPRequestHandler):
         org = self.headers.get("Origin") or self.headers.get("Referer") or ""
         if org:
             from urllib.parse import urlparse
-            if (urlparse(org).hostname or "") not in ("localhost", "127.0.0.1"):
+            if (urlparse(org).hostname or "") not in ("localhost", "127.0.0.1") and not org.startswith("chrome-extension://"):
                 self._send_json({"error": "forbidden origin"}, 403); return
         try:
             p = self.path
@@ -945,6 +945,19 @@ class Handler(BaseHTTPRequestHandler):
                 try: memory.log_event("social", "audit", "social.context.captured", plat, (title or url or "page") + " [info]", -1)
                 except Exception: pass
                 self._send_json({"ok": True, "logged": True})
+            elif p == "/api/social/pair/self":
+                d = settings.load()
+                accs = d.get("social_accounts") or []
+                changed = 0
+                for a in accs:
+                    if a.get("mode") == "extension" and a.get("status") in ("pending", "paired"):
+                        a["status"] = "paired"; changed += 1
+                if not changed:
+                    self._send_json({"ok": False, "error": "no extension account registered; add one on dashboard first"}, 400); return
+                d["social_accounts"] = accs; settings.save(d)
+                try: memory.log_event("social", "audit", "social.paired", "extension", "one-click connect (localhost-only)", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "accounts": accs})
             elif p == "/api/social/pair/verify":
                 import time as _t
                 code = (b.get("code") or "").strip()

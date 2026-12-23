@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: system-ui, sans-serif; width: 300px; padding: 14px; margin: 0; background: #1a1a1a; color: #e0e0e0; }
+    h3 { margin: 0 0 6px; font-size: 14px; color: #3ecf7a; }
+    .mut { font-size: 10px; color: #888; margin: 4px 0; }
+    button { width: 100%; padding: 10px; background: #3ecf7a; color: #1a1a1a; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 8px; }
+    button:hover { background: #35b86b; }
+    .chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; background: #3ecf7a; color: #1a1a1a; }
+    #ctx { margin-top: 10px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h3>Stratofly Copilot</h3>
+  <div class="mut" id="status">checking…</div>
+  <button id="connect">Connect to Stratofly</button>
+  <div id="ctx" class="mut"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
