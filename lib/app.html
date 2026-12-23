@@ -407,6 +407,7 @@ boot();
       +'<div class="tele-box"><h3>Activity volume</h3>'+spark(buckets)+'</div>'
       +'<div class="tele-box"><h3>Top agents by events</h3>'+hbars(perAgent)+'</div>'
       +'<div class="tele-box" id="sfConnectCard"><h3>Connect social media</h3><div class="mut" style="font-size:11px">Draft-first linking; real OAuth Jan 2027. Links are SIMULATED, stored on this device.</div><div class="row" style="margin:8px 0"><select id="sfPlat"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>Telegram</option><option>GitHub</option></select><input id="sfHandle" placeholder="@handle / bot name" style="flex:1"><button class="btn btn-primary" id="sfLink">Link</button></div><div class="row" style="margin:8px 0;border-top:1px dashed var(--line);padding-top:8px"><select id="sfReadPlat"><option>hackernews</option><option>mastodon</option><option>rss</option><option>github</option><option>reddit</option></select><input id="sfReadQuery" placeholder="query / repo / feed url (optional)" style="flex:1"><button class="btn" id="sfRead">Read (public)</button></div><div id="sfReadOut" class="mut" style="font-size:11px;max-height:150px;overflow:auto"></div><button class="btn" id="sfOpenSet">Open connect settings</button></div>'
+      +'<div class="tele-box" id="sfConnV2"><h3>Connector v2 · server store</h3><div class="mut" style="font-size:11px">oauth = Meta app required (official unattended lane); extension = browser copilot, confirm per action; simulated = test without account. Pairing code single-use, 5 min.</div><div id="sv2List" class="mut" style="font-size:11px;max-height:120px;overflow:auto;margin:6px 0">loading…</div><div class="row" style="margin:8px 0"><select id="sv2Plat"><option>instagram</option><option>x</option><option>mastodon</option><option>telegram</option><option>github</option></select><select id="sv2Mode"><option>extension</option><option>simulated</option><option>oauth</option></select><input id="sv2Handle" placeholder="@handle" style="flex:1"><select id="sv2Scope"><option value="social:read">read</option><option value="social:read,social:queue">read+queue</option></select><button class="btn btn-primary" id="sv2Add">Add</button></div><div class="row" style="margin:8px 0;border-top:1px dashed var(--line);padding-top:8px"><button class="btn" id="sv2Pair">Pair extension</button><span id="sv2PairOut" class="mono" style="font-size:12px"></span></div></div>'
       +'<div class="tele-box" id="sfLinkedCard"><h3>Linked accounts</h3><div id="sfLinkedBody" class="mut">none yet</div></div>'; if(typeof __teleHtml!=="undefined"&&__teleHtml!==window.__teleLast){window.__teleLast=__teleHtml;G.innerHTML=__teleHtml;}
   }
   setTimeout(render,1500);setInterval(render,5000);
@@ -551,6 +552,11 @@ window.addEventListener("load", function(){
   }catch(e){}
 });
 
+function sv2Render(){ var el2=document.getElementById("sv2List"); if(!el2) return; var now=Date.now(); if(sv2Render._t && now-sv2Render._t<5000 && el2.dataset.filled) return; sv2Render._t=now;
+  fetch("/api/social/accounts").then(function(r){return r.json();}).then(function(j){ var el3=document.getElementById("sv2List"); if(!el3) return; el3.dataset.filled="1"; var accs=(j.accounts||[]);
+    if(!accs.length){ el3.innerHTML='<span class="mut">no accounts yet — add one below (simulated needs no real account)</span>'; }
+    else { el3.innerHTML=accs.map(function(a){ return '<div class="row" style="margin:2px 0"><b>'+esc(a.platform)+':'+esc(a.handle)+'</b><span class="chip '+(a.status==="simulated"?"ok":a.status==="paired"?"ok":"warn")+'">'+esc(a.mode)+' · '+esc(a.status)+'</span><small class="mut">'+esc((a.scopes||[]).join("+"))+'</small><button class="btn btn-danger" data-sv2rm="'+esc(a.platform)+'|'+esc(a.handle)+'">x</button></div>'; }).join(""); }
+    var po=document.getElementById("sv2PairOut"); if(po && j.pair){ po.textContent="pair code: "+j.pair.code+" (single-use, 5 min)"; } }).catch(function(){ var el4=document.getElementById("sv2List"); if(el4) el4.innerHTML='<span class="mut">connector store unavailable (engine offline)</span>'; }); }
 window.__sfDraft={handle:"",plat:"X"};window.__sfReadDraft={plat:"hackernews",q:""};window.__sfReadLast=null;
 document.addEventListener("input", function(e){ try{ if(e.target&&e.target.id==="sfHandle") window.__sfDraft.handle=e.target.value; }catch(x){} });
 document.addEventListener("change", function(e){ try{ if(e.target&&e.target.id==="sfPlat") window.__sfDraft.plat=e.target.value; }catch(x){} });
@@ -559,6 +565,13 @@ document.addEventListener("input", function(e){ try{ if(e.target&&e.target.id===
 document.addEventListener("click", function(e){
   try{
     var b=e.target; if(!b||!b.closest) return;
+    if(b.closest("#sv2Add")){ var c2=document.getElementById("sfConnV2"); if(!c2) return;
+      var p2=(c2.querySelector("#sv2Plat")||{}).value||"instagram"; var m2=(c2.querySelector("#sv2Mode")||{}).value||"extension"; var h2=((c2.querySelector("#sv2Handle")||{}).value||"").trim(); var s2=((c2.querySelector("#sv2Scope")||{}).value||"social:read").split(",");
+      if(!h2){ toast("handle required","err"); return; }
+      fetch("/api/social/accounts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform:p2,mode:m2,handle:h2,scopes:s2})}).then(function(r){return r.json();}).then(function(j){ if(j.ok){ toast("account added: "+p2+":"+h2,"ok"); sv2Render._t=0; sv2Render(); } else { toast(j.error||"add failed","err"); } }).catch(function(){ toast("connector add failed","err"); });
+      return; }
+    if(b.closest("#sv2Pair")){ fetch("/api/social/pair").then(function(r){return r.json();}).then(function(j){ var po=document.getElementById("sv2PairOut"); if(po) po.textContent=j.ok? ("pair code: "+j.code+" (5 min, single-use)") : "pair failed"; sv2Render._t=0; sv2Render(); }).catch(function(){ var po2=document.getElementById("sv2PairOut"); if(po2) po2.textContent="pair failed (engine offline)"; }); return; }
+    var rm=b.closest("[data-sv2rm]"); if(rm){ var parts=(rm.getAttribute("data-sv2rm")||"").split("|"); if(parts.length===2){ fetch("/api/social/accounts/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform:parts[0],handle:parts[1]})}).then(function(r){return r.json();}).then(function(j){ toast(j.ok? ("removed "+j.removed):"remove failed", j.ok?"ok":"err"); sv2Render._t=0; sv2Render(); }).catch(function(){ toast("remove failed","err"); }); } return; }
     if(b.closest("#sfLink")){ var card=document.getElementById("sfConnectCard"); if(!card) return;
       var pl=(card.querySelector("#sfPlat")||{}).value||window.__sfDraft.plat; var hd=((card.querySelector("#sfHandle")||{}).value||"").trim();
       if(!hd){ toast("handle required","err"); return; }
@@ -583,7 +596,7 @@ document.addEventListener("click", function(e){
 window.addEventListener("load", function(){
   try{
     var tg=document.getElementById("teleGrid"); if(!tg) return;
-    var sync=function(){ try{ var inp=document.getElementById("sfHandle"); if(inp&&inp.value!==window.__sfDraft.handle) inp.value=window.__sfDraft.handle;
+    var sync=function(){ try{ if(document.getElementById("sv2List")){ sv2Render(); } var inp=document.getElementById("sfHandle"); if(inp&&inp.value!==window.__sfDraft.handle) inp.value=window.__sfDraft.handle;
       var sel=document.getElementById("sfPlat"); if(sel&&sel.value!==window.__sfDraft.plat) sel.value=window.__sfDraft.plat; var rs=document.getElementById("sfReadPlat"); if(rs&&rs.value!==window.__sfReadDraft.plat) rs.value=window.__sfReadDraft.plat; var rq2=document.getElementById("sfReadQuery"); if(rq2&&rq2.value!==window.__sfReadDraft.q) rq2.value=window.__sfReadDraft.q; var ro=document.getElementById("sfReadOut"); if(ro&&rs&&window.__sfReadLast&&window.__sfReadLast.plat===rs.value&&ro.innerHTML!==window.__sfReadLast.html){ ro.innerHTML=window.__sfReadLast.html; }
       renderSfLinks(); }catch(x){} };
     sync();
