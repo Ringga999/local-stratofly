@@ -593,6 +593,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(_state())
             elif p == "/api/settings":
                 self._send_json(settings.load())
+            elif p == "/api/social/accounts":
+                import time as _t
+                d = settings.load()
+                pend = d.get("social_pair_pending") or None
+                if pend and pend.get("expires", 0) < _t.time(): pend = None
+                self._send_json({"ok": True, "accounts": d.get("social_accounts") or [], "pair": pend})
+            elif p == "/api/social/pair":
+                import time as _t, random as _r
+                d = settings.load()
+                code = "%06d" % _r.randint(0, 999999)
+                exp = int(_t.time()) + 300
+                d["social_pair_pending"] = {"code": code, "expires": exp, "platform": "instagram"}
+                settings.save(d)
+                try: memory.log_event("social", "audit", "social.pair.issued", "pair", "pair code issued (5 min, single-use)", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "code": code, "expires": exp})
             elif p == "/api/env-status":
                 self._send_json(_env_status())
             elif p == "/api/free-apis":
@@ -890,6 +906,48 @@ class Handler(BaseHTTPRequestHandler):
                 if any(u.get("id") == pid for u in ups): self._send_json({"ok": False, "error": "pack name already exists"}, 400); return
                 ups.append({"id": pid, "name": nm, "repo": rp, "status": "user-defined", "category": cat, "notes": "user-defined pack (local only)", "prompt_pack": pk})
                 settings.save(d); self._send_json({"ok": True, "id": pid})
+            elif p == "/api/social/accounts":
+                plat = (b.get("platform") or "").strip().lower()
+                mode = (b.get("mode") or "").strip().lower()
+                handle = (b.get("handle") or "").strip()
+                scopes = b.get("scopes") or ["social:read"]
+                if plat not in ("instagram", "x", "mastodon", "telegram", "github"):
+                    self._send_json({"ok": False, "error": "platform unsupported"}, 400); return
+                if mode not in ("oauth", "extension", "simulated"):
+                    self._send_json({"ok": False, "error": "mode must be oauth|extension|simulated"}, 400); return
+                if not handle or len(handle) > 60:
+                    self._send_json({"ok": False, "error": "handle required (<=60)"}, 400); return
+                if not isinstance(scopes, list) or any(s not in ("social:read", "social:queue", "social:publish") for s in scopes):
+                    self._send_json({"ok": False, "error": "scopes subset of social:read|social:queue|social:publish"}, 400); return
+                import time as _t
+                acc = {"platform": plat, "mode": mode, "handle": handle, "scopes": scopes, "status": ("simulated" if mode == "simulated" else "pending"), "ts": _t.strftime("%Y-%m-%dT%H:%M:%S")}
+                d = settings.load(); accs = d.get("social_accounts") or []
+                accs = [a for a in accs if not (a.get("platform") == plat and a.get("handle") == handle)]
+                accs.append(acc); d["social_accounts"] = accs; settings.save(d)
+                try: memory.log_event("social", "audit", "social.add", plat + ":" + handle, "account added mode=" + mode, -1)
+                except Exception: pass
+                self._send_json({"ok": True, "account": acc})
+            elif p == "/api/social/accounts/remove":
+                plat = (b.get("platform") or "").strip().lower(); handle = (b.get("handle") or "").strip()
+                d = settings.load(); accs = d.get("social_accounts") or []
+                keep = [a for a in accs if not (a.get("platform") == plat and a.get("handle") == handle)]
+                n = len(accs) - len(keep)
+                d["social_accounts"] = keep; settings.save(d)
+                try: memory.log_event("social", "audit", "social.remove", plat + ":" + handle, "removed " + str(n), -1)
+                except Exception: pass
+                self._send_json({"ok": True, "removed": n})
+            elif p == "/api/social/pair/verify":
+                import time as _t
+                code = (b.get("code") or "").strip()
+                d = settings.load(); pend = d.get("social_pair_pending") or {}
+                if not code or pend.get("code") != code or pend.get("expires", 0) < _t.time():
+                    try: memory.log_event("social", "audit", "social.pair.rejected", "pair", "bad or expired code", -1)
+                    except Exception: pass
+                    self._send_json({"ok": False, "error": "pair code invalid or expired"}, 400); return
+                d.pop("social_pair_pending", None); settings.save(d)
+                try: memory.log_event("social", "audit", "social.pair.consumed", "pair", "code consumed single-use", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "accounts": d.get("social_accounts") or []})
             elif p == "/api/plugins/toggle":
                 self._send_json(_plugin_toggle(b))
             else:
