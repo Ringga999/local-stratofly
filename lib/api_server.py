@@ -936,6 +936,15 @@ class Handler(BaseHTTPRequestHandler):
                 try: memory.log_event("social", "audit", "social.remove", plat + ":" + handle, "removed " + str(n), -1)
                 except Exception: pass
                 self._send_json({"ok": True, "removed": n})
+            elif p == "/api/social/context":
+                plat = (b.get("platform") or "").strip().lower()
+                url = (b.get("url") or "").strip()[:200]
+                title = (b.get("title") or "").strip()[:120]
+                if plat not in ("instagram", "x", "mastodon", "telegram", "github"):
+                    self._send_json({"ok": False, "error": "platform unsupported"}, 400); return
+                try: memory.log_event("social", "audit", "social.context.captured", plat, (title or url or "page") + " [info]", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "logged": True})
             elif p == "/api/social/pair/verify":
                 import time as _t
                 code = (b.get("code") or "").strip()
@@ -944,8 +953,14 @@ class Handler(BaseHTTPRequestHandler):
                     try: memory.log_event("social", "audit", "social.pair.rejected", "pair", "bad or expired code", -1)
                     except Exception: pass
                     self._send_json({"ok": False, "error": "pair code invalid or expired"}, 400); return
-                d.pop("social_pair_pending", None); settings.save(d)
+                d.pop("social_pair_pending", None)
+                accs = d.get("social_accounts") or []
+                for a in accs:
+                    if a.get("mode") == "extension" and a.get("status") == "pending": a["status"] = "paired"
+                d["social_accounts"] = accs; settings.save(d)
                 try: memory.log_event("social", "audit", "social.pair.consumed", "pair", "code consumed single-use", -1)
+                except Exception: pass
+                try: memory.log_event("social", "audit", "social.paired", "extension", "extension paired via single-use code", -1)
                 except Exception: pass
                 self._send_json({"ok": True, "accounts": d.get("social_accounts") or []})
             elif p == "/api/plugins/toggle":
