@@ -1,12 +1,8 @@
-// Read-only context capture; no auto-execution; cookie stays in browser.
-(function() {
-  const API = "http://localhost:8765";
-  const url = window.location.href;
-  const title = document.title;
-  if (!url.includes("instagram.com")) return;
-  fetch(API + "/api/social/context", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({platform: "instagram", url: url, title: title})
-  }).catch(function(){});
+// Read-only context capture; relayed via service worker; no writes to page; cookie stays in browser.
+(function () {
+  var url = window.location.href;
+  if (url.indexOf("instagram.com") === -1) return;
+  try {
+    chrome.runtime.sendMessage({type: "sf_context", payload: {platform: "instagram", url: url, title: document.title}});
+  } catch (e) {}
 })();
