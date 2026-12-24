@@ -593,6 +593,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(_state())
             elif p == "/api/settings":
                 self._send_json(settings.load())
+            elif p == "/api/social/queue":
+                self._send_json({"ok": True, "queue": (settings.load().get("social_queue") or [])[-30:]})
             elif p == "/api/social/accounts":
                 import time as _t
                 d = settings.load()
@@ -936,6 +938,46 @@ class Handler(BaseHTTPRequestHandler):
                 try: memory.log_event("social", "audit", "social.remove", plat + ":" + handle, "removed " + str(n), -1)
                 except Exception: pass
                 self._send_json({"ok": True, "removed": n})
+            elif p == "/api/social/queue":
+                d = settings.load()
+                q = d.get("social_queue") or []
+                kind = (b.get("kind") or "").strip().lower()
+                target = (b.get("target") or "").strip()[:120]
+                note = (b.get("note") or "").strip()[:200]
+                plat = (b.get("platform") or "instagram").strip().lower()
+                if kind not in ("capture", "like"):
+                    self._send_json({"ok": False, "error": "kind must be capture|like (more kinds after policy layer)"}, 400); return
+                import time as _t
+                item = {"id": "q%d" % (len(q) + 1), "platform": plat, "kind": kind, "target": target, "note": note, "status": "queued", "ts": _t.strftime("%Y-%m-%dT%H:%M:%S")}
+                q.append(item); d["social_queue"] = q; settings.save(d)
+                try: memory.log_event("social", "audit", "social.queue.add", plat + ":" + kind, target or note or "-", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "item": item})
+            elif p == "/api/social/queue/decide":
+                d = settings.load(); q = d.get("social_queue") or []
+                qid = (b.get("id") or "").strip(); dec = (b.get("decision") or "").strip().lower()
+                it = None
+                for x in q:
+                    if x.get("id") == qid: it = x
+                if not it or dec not in ("approved", "rejected"):
+                    self._send_json({"ok": False, "error": "unknown id or decision"}, 400); return
+                it["status"] = dec; d["social_queue"] = q; settings.save(d)
+                try: memory.log_event("social", "audit", "social.queue." + dec, it.get("platform", "?") + ":" + it.get("kind", "?"), it.get("target") or it.get("note") or "-", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "item": it})
+            elif p == "/api/social/queue/result":
+                d = settings.load(); q = d.get("social_queue") or []
+                qid = (b.get("id") or "").strip(); ok = bool(b.get("ok"))
+                note = (b.get("note") or "").strip()[:200]
+                it = None
+                for x in q:
+                    if x.get("id") == qid: it = x
+                if not it:
+                    self._send_json({"ok": False, "error": "unknown id"}, 400); return
+                it["status"] = "done" if ok else "failed"; it["result_note"] = note; d["social_queue"] = q; settings.save(d)
+                try: memory.log_event("social", "audit", "social.action.done" if ok else "social.action.failed", it.get("platform", "?") + ":" + it.get("kind", "?"), note or it.get("target") or "-", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "item": it})
             elif p == "/api/social/context":
                 plat = (b.get("platform") or "").strip().lower()
                 url = (b.get("url") or "").strip()[:200]
