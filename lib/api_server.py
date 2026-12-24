@@ -968,13 +968,15 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json({"ok": False, "error": "pair code invalid or expired"}, 400); return
                 d.pop("social_pair_pending", None)
                 accs = d.get("social_accounts") or []
+                changed = 0
                 for a in accs:
-                    if a.get("mode") == "extension" and a.get("status") == "pending": a["status"] = "paired"
+                    if a.get("mode") == "extension" and a.get("status") == "pending": a["status"] = "paired"; changed += 1
                 d["social_accounts"] = accs; settings.save(d)
                 try: memory.log_event("social", "audit", "social.pair.consumed", "pair", "code consumed single-use", -1)
                 except Exception: pass
-                try: memory.log_event("social", "audit", "social.paired", "extension", "extension paired via single-use code", -1)
-                except Exception: pass
+                if changed:
+                    try: memory.log_event("social", "audit", "social.paired", "extension", "extension paired via single-use code", -1)
+                    except Exception: pass
                 self._send_json({"ok": True, "accounts": d.get("social_accounts") or []})
             elif p == "/api/plugins/toggle":
                 self._send_json(_plugin_toggle(b))
