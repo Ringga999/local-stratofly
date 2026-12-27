@@ -232,6 +232,8 @@ textarea{width:100%;min-height:70px;resize:vertical;font-family:var(--mono);font
     <section class="view" id="v-queue">
       <div class="vhead"><h2>Approve queue</h2><span class="sp"></span><button id="undoLast">undo last</button><span class="badge" style="margin-left:8px">rolled-back items stay in the audit trail</span></div>
       <div class="list" id="queueList"></div>
+      <div class="vhead"><h2>Social queue (server)</h2><span class="sp"></span><span class="badge">human decision; execution via extension</span></div>
+      <div class="list" id="socialQueueList"><div class="empty"><h3>loading…</h3></div></div>
     </section>
     <section class="view" id="v-audit">
       <div class="vhead"><h2>Audit trail</h2><span class="sp"></span><button id="expAudit">export MD</button></div>
@@ -397,6 +399,12 @@ function renderQueue(){
       + '</div>';
   }).join("");
 }
+function renderSocialQueue(){ var el=document.getElementById("socialQueueList"); if(!el) return;
+  fetch("/api/social/queue").then(function(r){return r.json();}).then(function(j){ var items=(j.queue||[]).slice(-10).reverse();
+    el.innerHTML = items.length? items.map(function(q){ return '<div class="row"><div class="g"><b class="mono">'+esc(q.kind)+'</b><small>'+esc(q.target||"")+' · '+esc(q.note||"")+' · '+esc((q.payload&&q.payload.policy)||"")+'</small></div><span class="chip '+q.status+'">'+q.status+'</span><span class="t">'+esc(q.ts)+'</span>'+(q.status==="queued"?'<button data-sq="ok" data-id="'+esc(q.id)+'">approve</button><button data-sq="no" data-id="'+esc(q.id)+'">reject</button>':'')+'</div>'; }).join("") : '<div class="empty"><h3>Social queue empty</h3><p>Server-side action queue lands here for human decision.</p></div>';
+  }).catch(function(){ el.innerHTML='<div class="empty"><h3>engine offline</h3></div>'; }); }
+function socialDecide(id,dec){ fetch("/api/social/queue/decide",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id,decision:dec})}).then(function(r){return r.json();}).then(function(j){ toast(j.ok? ("social "+dec): (j.error||"decide failed"), j.ok?null:true); renderSocialQueue(); }).catch(function(){ toast("engine offline",null,true); }); }
+document.addEventListener("click",function(e){ try{ var b=e.target&&e.target.closest?e.target.closest("[data-sq]"):null; if(b){ socialDecide(b.getAttribute("data-id"), b.getAttribute("data-sq")==="ok"?"approved":"rejected"); } }catch(x){} });
 function renderAudit(){
   var el=$("auditList");
   el.innerHTML = S.audit.slice().reverse().map(function(a){
@@ -437,7 +445,7 @@ function tabsForRole(){
     if((ROLE_UI.modules||[]).length) base.push(["roleui",(ROLE_UI.role||S.role)+" gate"]);
     (ROLE_UI.modules||[]).forEach(function(m){ if(m.config&&m.config.rail) base.push(["mod:"+m.type,(m.config.title||m.type)]); });
     base.push(["chat","Chat"],["guide","Guide"],["packs","Packs"],["flow","Flow"],["gallery","Roles"]);
-    if(cm0.indexOf("growth")>=0) base.push(["queue","Approve"]);
+    if(cm0.indexOf("growth")>=0 || ["SocialMedia","Communicator","CommunityManager"].indexOf(ROLE_UI.role||S.role)>=0) base.push(["queue","Approve"]);
     return base.concat(TABS.filter(function(t){return t[0]==="settings"||t[0]==="audit";}));
   }
   var m=modsFor(S.role);
@@ -608,7 +616,7 @@ function switchView(v){
   applyRoleBand();
   renderNav();
 }
-function renderAll(){ decide(); renderTable(); renderInsp(); renderQueue(); renderAudit(); renderDrafts(); renderCal(); renderStatus(); }
+function renderAll(){ decide(); renderTable(); renderInsp(); renderQueue(); renderSocialQueue(); renderAudit(); renderDrafts(); renderCal(); renderStatus(); }
 function now(){ return new Date().toLocaleTimeString("en-GB",{hour12:false}); }
 function log(action,target,reason,status){ S.audit.push({ts:now(),action:action,target:target,reason:reason,status:status||"info"}); renderAudit(); }
 function toast(msg,undoFn,bad){
