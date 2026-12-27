@@ -595,6 +595,25 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(settings.load())
             elif p == "/api/social/queue":
                 self._send_json({"ok": True, "queue": (settings.load().get("social_queue") or [])[-30:]})
+            elif p == "/api/campaigns":
+                from lib import social_db as _sdb
+                c = _sdb.conn(); rows = [dict(r) for r in c.execute("SELECT * FROM campaigns ORDER BY id DESC")]; c.close()
+                self._send_json({"ok": True, "campaigns": rows})
+            elif p.startswith("/api/campaigns/") and p.endswith("/targets"):
+                from lib import social_db as _sdb
+                cid = int(p.split("/")[3]); c = _sdb.conn()
+                rows = [dict(r) for r in c.execute("SELECT * FROM target_accounts WHERE campaign_id=? ORDER BY id DESC", (cid,))]; c.close()
+                self._send_json({"ok": True, "targets": rows})
+            elif p.split("?")[0] == "/api/social/activity":
+                from lib import social_db as _sdb
+                from urllib.parse import urlparse, parse_qs
+                qs = parse_qs(urlparse(self.path).query)
+                c = _sdb.conn(); q = "SELECT * FROM activity_logs WHERE 1=1"; args = []
+                if qs.get("date"): q += " AND log_date=?"; args.append(qs["date"][0])
+                if qs.get("day"): q += " AND log_day=?"; args.append(qs["day"][0])
+                if qs.get("status"): q += " AND status=?"; args.append(qs["status"][0])
+                rows = [dict(r) for r in c.execute(q + " ORDER BY id DESC LIMIT 200", args)]; c.close()
+                self._send_json({"ok": True, "events": rows})
             elif p == "/api/social/accounts":
                 import time as _t
                 d = settings.load()
@@ -938,6 +957,37 @@ class Handler(BaseHTTPRequestHandler):
                 try: memory.log_event("social", "audit", "social.remove", plat + ":" + handle, "removed " + str(n), -1)
                 except Exception: pass
                 self._send_json({"ok": True, "removed": n})
+            elif p == "/api/campaigns":
+                from lib import social_db as _sdb
+                import json as _j
+                pnow = _sdb.now_parts(); c = _sdb.conn()
+                cur = c.execute("INSERT INTO campaigns(name,platform,mode,criteria_json,daily_cap,delay_min_s,delay_max_s,check_days_json,unfollow_review_after_days,status,created_at,created_date,created_day,created_time,created_tz) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    ((b.get("name") or "campaign").strip()[:60], (b.get("platform") or "instagram").strip().lower(),
+                     (b.get("mode") or "assisted").strip().lower(), _j.dumps(b.get("criteria") or {}),
+                     int(b.get("daily_cap") or 20), int(b.get("delay_min_s") or 20), int(b.get("delay_max_s") or 90),
+                     _j.dumps(b.get("check_days") or [1, 3, 7, 14]), int(b.get("unfollow_review_after_days") or 7),
+                     "active", _sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), pnow["date"], pnow["day"], pnow["time"], pnow["tz"]))
+                cid = cur.lastrowid; c.commit(); c.close()
+                _sdb.log_activity("campaign.create", "approved", campaign_id=cid)
+                self._send_json({"ok": True, "campaign_id": cid})
+            elif p.startswith("/api/campaigns/") and p.endswith("/targets"):
+                from lib import social_db as _sdb
+                import json as _j
+                cid = int(p.split("/")[3]); c = _sdb.conn()
+                cr = _j.loads((c.execute("SELECT criteria_json FROM campaigns WHERE id=?", (cid,)).fetchone() or {"criteria_json": "{}"})["criteria_json"])
+                added = skipped = 0; pnow = _sdb.now_parts()
+                for t in (b.get("targets") or []):
+                    h = (t.get("handle") or "").strip().lstrip("@")[:30]
+                    if not h: skipped += 1; continue
+                    m = 1 if _sdb.criteria_match(t, cr) else 0
+                    c.execute("INSERT INTO target_accounts(campaign_id,handle,is_private,followers,following,country,bio,source,matched,discovered_at,disc_date,disc_day) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                              (cid, h, int(bool(t.get("is_private"))), int(t.get("followers") or 0), int(t.get("following") or 0),
+                               (t.get("country") or "")[:30], (t.get("bio") or "")[:120], (t.get("source") or "import")[:20], m,
+                               _sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), pnow["date"], pnow["day"]))
+                    added += 1
+                c.commit(); c.close()
+                _sdb.log_activity("targets.import", "approved", campaign_id=cid, meta={"added": added, "skipped": skipped})
+                self._send_json({"ok": True, "added": added, "skipped": skipped})
             elif p == "/api/social/queue":
                 d = settings.load()
                 q = d.get("social_queue") or []
