@@ -604,6 +604,11 @@ class Handler(BaseHTTPRequestHandler):
                 cid = int(p.split("/")[3]); c = _sdb.conn()
                 rows = [dict(r) for r in c.execute("SELECT * FROM target_accounts WHERE campaign_id=? ORDER BY id DESC", (cid,))]; c.close()
                 self._send_json({"ok": True, "targets": rows})
+            elif p.startswith("/api/campaigns/") and p.endswith("/follows"):
+                from lib import social_db as _sdb
+                cid = int(p.split("/")[3]); c = _sdb.conn()
+                rows = [dict(r) for r in c.execute("SELECT * FROM follow_actions WHERE campaign_id=? ORDER BY id DESC", (cid,))]; c.close()
+                self._send_json({"ok": True, "follows": rows})
             elif p.split("?")[0] == "/api/social/activity":
                 from lib import social_db as _sdb
                 from urllib.parse import urlparse, parse_qs
@@ -976,18 +981,37 @@ class Handler(BaseHTTPRequestHandler):
                 cid = int(p.split("/")[3]); c = _sdb.conn()
                 cr = _j.loads((c.execute("SELECT criteria_json FROM campaigns WHERE id=?", (cid,)).fetchone() or {"criteria_json": "{}"})["criteria_json"])
                 added = skipped = 0; pnow = _sdb.now_parts()
+                ex = set(r["handle"] for r in c.execute("SELECT handle FROM target_accounts WHERE campaign_id=?", (cid,)))
                 for t in (b.get("targets") or []):
                     h = (t.get("handle") or "").strip().lstrip("@")[:30]
-                    if not h: skipped += 1; continue
+                    if not h or h in ex: skipped += 1; continue
                     m = 1 if _sdb.criteria_match(t, cr) else 0
                     c.execute("INSERT INTO target_accounts(campaign_id,handle,is_private,followers,following,country,bio,source,matched,discovered_at,disc_date,disc_day) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                               (cid, h, int(bool(t.get("is_private"))), int(t.get("followers") or 0), int(t.get("following") or 0),
                                (t.get("country") or "")[:30], (t.get("bio") or "")[:120], (t.get("source") or "import")[:20], m,
                                _sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), pnow["date"], pnow["day"]))
-                    added += 1
+                    ex.add(h); added += 1
                 c.commit(); c.close()
                 _sdb.log_activity("targets.import", "approved", campaign_id=cid, meta={"added": added, "skipped": skipped})
                 self._send_json({"ok": True, "added": added, "skipped": skipped})
+            elif p.startswith("/api/campaigns/") and p.endswith("/follow-batch"):
+                from lib import social_db as _sdb
+                import json as _j
+                cid = int(p.split("/")[3]); c = _sdb.conn(); pnow = _sdb.now_parts()
+                ids = [int(x) for x in (b.get("target_ids") or [])]
+                if not ids:
+                    self._send_json({"ok": False, "error": "target_ids required"}, 400); return
+                ph = ",".join("?" * len(ids))
+                rows = [dict(r) for r in c.execute("SELECT * FROM target_accounts WHERE campaign_id=? AND id IN (%s)" % ph, [cid] + ids)]
+                for r in rows:
+                    c.execute("INSERT INTO follow_actions(campaign_id,target_account_id,mode,status,scheduled_at,exec_date,exec_day,exec_time,exec_tz,retry_count) VALUES(?,?,?,?,?,?,?,?,?,0)",
+                              (cid, r["id"], "assisted", "queued", _sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), pnow["date"], pnow["day"], pnow["time"], pnow["tz"]))
+                qd = settings.load(); q = qd.get("social_queue") or []
+                item = {"id": "q%d" % (len(q) + 1), "platform": "instagram", "kind": "follow_batch", "target": ",".join(r["handle"] for r in rows), "note": "campaign %d · %d targets · assisted (one confirm per batch)" % (cid, len(rows)), "status": "queued", "ts": _sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), "payload": {"campaign_id": cid, "target_ids": [r["id"] for r in rows]}}
+                q.append(item); qd["social_queue"] = q; settings.save(qd)
+                c.commit(); c.close()
+                _sdb.log_activity("follow.batch.queued", "approved", campaign_id=cid, meta={"targets": len(rows)})
+                self._send_json({"ok": True, "queued": len(rows), "queue_id": item["id"]})
             elif p == "/api/social/queue":
                 d = settings.load()
                 q = d.get("social_queue") or []
