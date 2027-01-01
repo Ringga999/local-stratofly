@@ -33,15 +33,22 @@
     if (!msg) return;
     if (msg.type === "sf_ident") { sendResponse({ok: true, ident: ident()}); return; }
     if (msg.type === "sf_follow") {
-      var btns2 = document.querySelectorAll("button"); var hit2 = null, already2 = false;
-      for (var i2 = 0; i2 < btns2.length; i2++) {
-        var al2 = (btns2[i2].getAttribute("aria-label") || "").toLowerCase();
-        if (al2.indexOf("following") === 0 || al2.indexOf("mengikuti") === 0) { already2 = true; break; }
-        if (al2.indexOf("follow") === 0 || al2.indexOf("ikuti") === 0) { hit2 = btns2[i2]; break; }
-      }
-      if (already2) sendResponse({ok: true, note: "already following"});
-      else if (hit2) { hit2.click(); sendResponse({ok: true, note: "follow clicked"}); }
-      else sendResponse({ok: false, note: "follow button not found (404/private/not logged in)"});
+      var tries2 = 0;
+      var scan2 = function(){
+        var btns2 = document.querySelectorAll("button"); var hit2 = null, already2 = false, seen2 = 0;
+        for (var i2 = 0; i2 < btns2.length; i2++) {
+          var al2 = (btns2[i2].getAttribute("aria-label") || "").toLowerCase();
+          var tx2 = (btns2[i2].textContent || "").trim().toLowerCase();
+          if (al2.indexOf("following") === 0 || al2.indexOf("mengikuti") === 0 || tx2 === "following" || tx2 === "mengikuti") { already2 = true; break; }
+          if (al2.indexOf("follow") === 0 || al2.indexOf("ikuti") === 0 || tx2 === "follow" || tx2 === "ikuti") { if (!hit2) hit2 = btns2[i2]; seen2++; }
+        }
+        if (already2) { sendResponse({ok: true, note: "already following"}); return; }
+        if (hit2) { hit2.click(); sendResponse({ok: true, note: "follow clicked (" + seen2 + " candidate)"}); return; }
+        tries2++;
+        if (tries2 < 30) { setTimeout(scan2, 500); return; }
+        sendResponse({ok: false, note: "follow button not found after 15s; buttons=" + btns2.length + " (404/private/not logged in/DOM changed)"});
+      };
+      scan2();
       return true;
     }
     if (msg.type !== "sf_act") return;
