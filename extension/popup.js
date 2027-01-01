@@ -54,6 +54,43 @@ async function loadQueue() {
     }).join("");
   } catch (e) { box.innerHTML = '<div class="mut">queue unavailable</div>'; }
 }
+document.getElementById("runbatch").addEventListener("click", runBatch); console.log("runbatch listener registered");
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function postDebug(stage, detail){ try { fetch(API + "/api/social/rundebug", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({stage: stage, detail: detail || ""})}).catch(function(){}); } catch(e) {} }
+async function runBatch(){
+  console.log("runbatch start"); postDebug("start");
+  const btn = document.getElementById("runbatch"); btn.disabled = true; btn.textContent = "running…";
+  try {
+    const r0 = await fetch(API + "/api/social/accounts"); const j0 = await r0.json();
+    const acc = (j0.accounts || []).find(a => a.mode === "extension" && a.status === "paired"); console.log("acc:", acc && acc.handle); postDebug("acc", acc && acc.handle);
+    if (!acc) { alert("pair account first"); return; }
+    const rc = await fetch(API + "/api/campaigns"); const jc = await rc.json();
+    const camp = (jc.campaigns || []).find(x => x.status === "active"); console.log("camp:", camp && camp.id, camp && camp.status); postDebug("camp", (camp && camp.id) + "");
+    if (!camp) { alert("no active campaign (stopped_error? review follows)"); return; }
+    while (true) {
+      const rl = await fetch(API + "/api/campaigns/" + camp.id + "/lease", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+      const jl = await rl.json(); console.log("lease:", JSON.stringify(jl)); postDebug("lease", JSON.stringify(jl));
+      if (!jl.ok) { postDebug("exit", jl.error || "lease refused"); alert(jl.error || "lease refused"); break; }
+      if (jl.done) { postDebug("exit", "lease done"); break; }
+      const tab = await chrome.tabs.create({url: "https://www.instagram.com/" + jl.handle + "/", active: false});
+      let resp = null;
+      for (let w = 0; w < 24; w++) {
+        await sleep(500);
+        let ready = false;
+        try { const tb = await chrome.tabs.get(tab.id); ready = !!tb && tb.status === "complete"; } catch (e) { ready = false; }
+        if (!ready) continue;
+        try { resp = await chrome.tabs.sendMessage(tab.id, {type: "sf_follow"}); console.log("sf_follow ok attempt", w); break; }
+        catch (e) { console.log("sf_follow wait", w, e.message); }
+      }
+      console.log("runbatch stage:", jl.handle, JSON.stringify(resp)); postDebug("follow", jl.handle + " " + JSON.stringify(resp));
+      await fetch(API + "/api/campaigns/" + camp.id + "/report", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({follow_action_id: jl.follow_action_id, ok: !!(resp && resp.ok), note: (resp && resp.note) || "tab load/execute timeout"})});
+      try { chrome.tabs.remove(tab.id); } catch (e) {}
+      if (resp && resp.ok) { const d = jl.delay_min_s + Math.random() * (jl.delay_max_s - jl.delay_min_s); await sleep(d * 1000); }
+    }
+  } catch (e) { alert("run failed: " + e); }
+  btn.disabled = false; btn.textContent = "Run approved batch (assisted)";
+  loadQueue();
+}
 document.getElementById("connect").addEventListener("click", async function () {
   try {
     const r = await fetch(API + "/api/social/pair/self", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});

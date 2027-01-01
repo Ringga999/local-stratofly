@@ -32,6 +32,18 @@
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg) return;
     if (msg.type === "sf_ident") { sendResponse({ok: true, ident: ident()}); return; }
+    if (msg.type === "sf_follow") {
+      var btns2 = document.querySelectorAll("button"); var hit2 = null, already2 = false;
+      for (var i2 = 0; i2 < btns2.length; i2++) {
+        var al2 = (btns2[i2].getAttribute("aria-label") || "").toLowerCase();
+        if (al2.indexOf("following") === 0 || al2.indexOf("mengikuti") === 0) { already2 = true; break; }
+        if (al2.indexOf("follow") === 0 || al2.indexOf("ikuti") === 0) { hit2 = btns2[i2]; break; }
+      }
+      if (already2) sendResponse({ok: true, note: "already following"});
+      else if (hit2) { hit2.click(); sendResponse({ok: true, note: "follow clicked"}); }
+      else sendResponse({ok: false, note: "follow button not found (404/private/not logged in)"});
+      return true;
+    }
     if (msg.type !== "sf_act") return;
     try {
       if (msg.kind === "like") {
