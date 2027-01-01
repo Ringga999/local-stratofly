@@ -593,6 +593,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(_state())
             elif p == "/api/settings":
                 self._send_json(settings.load())
+            elif p.startswith("/api/x/"):
+                from lib import x_routes as _xr
+                _xr.handle("GET", p, {}, self._send_json)
             elif p == "/api/social/rundebug":
                 self._send_json({"ok": True, "rundebug": (settings.load().get("rundebug") or [])})
             elif p == "/api/social/queue":
@@ -996,8 +999,9 @@ class Handler(BaseHTTPRequestHandler):
                 c.commit(); c.close()
                 _sdb.log_activity("targets.import", "approved", campaign_id=cid, meta={"added": added, "skipped": skipped})
                 self._send_json({"ok": True, "added": added, "skipped": skipped})
-            elif p == "/api/social/rundebug":
-                self._send_json({"ok": True, "rundebug": (settings.load().get("rundebug") or [])})
+            elif p.startswith("/api/x/"):
+                from lib import x_routes as _xr
+                _xr.handle("POST", p, b, self._send_json)
             elif p == "/api/social/rundebug":
                 d = settings.load(); db = d.get("rundebug") or []
                 db.append({"ts": __import__("time").strftime("%Y-%m-%dT%H:%M:%S"), "stage": (b.get("stage") or "?")[:40], "detail": (b.get("detail") or "")[:300]})
