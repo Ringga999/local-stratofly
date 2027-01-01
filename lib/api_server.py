@@ -593,6 +593,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(_state())
             elif p == "/api/settings":
                 self._send_json(settings.load())
+            elif p == "/api/social/rundebug":
+                self._send_json({"ok": True, "rundebug": (settings.load().get("rundebug") or [])})
             elif p == "/api/social/queue":
                 self._send_json({"ok": True, "queue": (settings.load().get("social_queue") or [])[-30:]})
             elif p == "/api/campaigns":
@@ -994,6 +996,55 @@ class Handler(BaseHTTPRequestHandler):
                 c.commit(); c.close()
                 _sdb.log_activity("targets.import", "approved", campaign_id=cid, meta={"added": added, "skipped": skipped})
                 self._send_json({"ok": True, "added": added, "skipped": skipped})
+            elif p == "/api/social/rundebug":
+                self._send_json({"ok": True, "rundebug": (settings.load().get("rundebug") or [])})
+            elif p == "/api/social/rundebug":
+                d = settings.load(); db = d.get("rundebug") or []
+                db.append({"ts": __import__("time").strftime("%Y-%m-%dT%H:%M:%S"), "stage": (b.get("stage") or "?")[:40], "detail": (b.get("detail") or "")[:300]})
+                d["rundebug"] = db[-20:]; settings.save(d)
+                self._send_json({"ok": True})
+            elif p.startswith("/api/campaigns/") and p.endswith("/lease"):
+                from lib import social_db as _sdb
+                cid = int(p.split("/")[3]); c = _sdb.conn(); pnow = _sdb.now_parts()
+                camp = c.execute("SELECT * FROM campaigns WHERE id=?", (cid,)).fetchone()
+                if not camp: c.close(); self._send_json({"ok": False, "error": "campaign not found"}, 404); return
+                if camp["status"] != "active":
+                    c.close(); self._send_json({"ok": False, "error": "campaign " + camp["status"] + " (stop-on-error or paused); review follows then reactivate"}); return
+                done = c.execute("SELECT COUNT(*) n FROM follow_actions WHERE campaign_id=? AND exec_date=? AND status IN ('done','failed')", (cid, pnow["date"])).fetchone()["n"]
+                remaining = int(camp["daily_cap"]) - int(done)
+                if remaining <= 0:
+                    c.close(); self._send_json({"ok": False, "error": "daily cap reached (%d/%d today)" % (done, camp["daily_cap"])}); return
+                row = c.execute("SELECT fa.id, ta.handle FROM follow_actions fa JOIN target_accounts ta ON ta.id=fa.target_account_id WHERE fa.campaign_id=? AND fa.status='approved' ORDER BY fa.id LIMIT 1", (cid,)).fetchone()
+                if not row:
+                    c.close(); self._send_json({"ok": True, "done": True}); return
+                c.execute("UPDATE follow_actions SET status='executing' WHERE id=?", (row["id"],)); c.commit(); c.close()
+                _sdb.log_activity("follow.lease", "approved", campaign_id=cid, target_account_id=None, meta={"follow_action_id": row["id"], "handle": row["handle"]})
+                self._send_json({"ok": True, "follow_action_id": row["id"], "handle": row["handle"], "delay_min_s": camp["delay_min_s"], "delay_max_s": camp["delay_max_s"], "remaining_today": remaining - 1})
+            elif p.startswith("/api/campaigns/") and p.endswith("/report"):
+                from lib import social_db as _sdb
+                cid = int(p.split("/")[3]); c = _sdb.conn(); pnow = _sdb.now_parts()
+                fid = int(b.get("follow_action_id") or 0); ok = bool(b.get("ok")); note = (b.get("note") or "")[:200]
+                row = c.execute("SELECT * FROM follow_actions WHERE id=? AND campaign_id=?", (fid, cid)).fetchone()
+                if not row: c.close(); self._send_json({"ok": False, "error": "unknown follow_action"}, 404); return
+                if ok:
+                    c.execute("UPDATE follow_actions SET status='done', executed_at=?, exec_date=?, exec_day=?, exec_time=?, exec_tz=?, error_message=NULL WHERE id=?",
+                              (_sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), pnow["date"], pnow["day"], pnow["time"], pnow["tz"], fid))
+                    st = "done"
+                else:
+                    rc = int(row["retry_count"] or 0) + 1
+                    if rc > 2:
+                        c.execute("UPDATE follow_actions SET status='failed', retry_count=?, executed_at=?, exec_date=?, exec_day=?, exec_time=?, exec_tz=?, error_message=? WHERE id=?",
+                                  (rc, _sdb.time.strftime("%Y-%m-%dT%H:%M:%S"), pnow["date"], pnow["day"], pnow["time"], pnow["tz"], note, fid))
+                        c.execute("UPDATE campaigns SET status='stopped_error' WHERE id=?", (cid,))
+                        st = "failed"
+                    else:
+                        c.execute("UPDATE follow_actions SET status='approved', retry_count=?, error_message=? WHERE id=?", (rc, note, fid))
+                        st = "requeued"
+                c.commit(); c.close()
+                _sdb.log_activity("follow." + st, "approved" if ok else "rejected", campaign_id=cid, meta={"follow_action_id": fid, "note": note})
+                try: memory.log_event("social", "audit", "social.action.done" if ok else "social.action.failed", "campaign%d" % cid, note or "-", -1)
+                except Exception: pass
+                self._send_json({"ok": True, "status": st})
             elif p.startswith("/api/campaigns/") and p.endswith("/follow-batch"):
                 from lib import social_db as _sdb
                 import json as _j
@@ -1036,6 +1087,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not it or dec not in ("approved", "rejected"):
                     self._send_json({"ok": False, "error": "unknown id or decision"}, 400); return
                 it["status"] = dec; d["social_queue"] = q; settings.save(d)
+                if it.get("kind") == "follow_batch" and (it.get("payload") or {}).get("target_ids"):
+                    from lib import social_db as _sdb2
+                    c2 = _sdb2.conn(); ph = ",".join("?" * len(it["payload"]["target_ids"]))
+                    c2.execute("UPDATE follow_actions SET status=? WHERE campaign_id=? AND target_account_id IN (%s)" % ph, [dec if dec == "approved" else "rejected", it["payload"].get("campaign_id")] + list(it["payload"]["target_ids"]))
+                    c2.commit(); c2.close()
                 try: memory.log_event("social", "audit", "social.queue." + dec, it.get("platform", "?") + ":" + it.get("kind", "?"), it.get("target") or it.get("note") or "-", -1)
                 except Exception: pass
                 self._send_json({"ok": True, "item": it})
